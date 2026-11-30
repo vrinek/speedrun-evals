@@ -45,6 +45,30 @@ For numbers worth comparing, close other heavy programs first. The tool refuses
 to start when the model does not fit in the GPU memory that is free, because
 the runtime would then quietly run part of it on the CPU.
 
+### Other runtimes
+
+`run` uses llama.cpp unless told otherwise. Two more runtimes are pinned in the
+flake, for machines with an AMD Strix Halo GPU (they are ROCm builds for that
+GPU and run nowhere else):
+
+| `--runtime` | What it is |
+|---|---|
+| `gufo` | [gufo](https://github.com/gufo-org/gufo), as its authors publish it |
+| `gufo-mikealanni` | the [mikealanni fork](https://github.com/mikealanni/gufo) of gufo, branch `fork-enhancements` |
+
+They come with a separate package, `with-gufo`, because building them takes
+over an hour unless a binary cache has them:
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' run github:vrinek/speedrun-evals#with-gufo -- run qwen3.8-27b-q8_0 --runtime gufo
+```
+
+gufo's authors run a binary cache. To use it, add
+`--extra-substituters https://gufo.cachix.org --extra-trusted-public-keys gufo.cachix.org-1:rfZe3n4lHINgyoACKzs5EthIZmBNvEyCCtufUpth0PE=`
+to the command; Nix only honours that for
+[trusted users](https://nix.dev/manual/nix/latest/command-ref/conf-file#conf-trusted-users).
+The fork has no cache and always builds from source.
+
 ### Known limits
 
 - Linux on x86_64 only. ARM machines are not built or tested yet.

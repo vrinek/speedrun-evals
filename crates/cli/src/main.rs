@@ -40,8 +40,8 @@ enum Cmd {
         /// and writes its own result file.
         #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u32).range(1..))]
         runs: u32,
-        /// The program that runs the model. The gufo runtimes only exist on x86_64
-        /// machines with an AMD Strix Halo GPU.
+        /// The program that runs the model. The gufo runtimes need an AMD Strix Halo
+        /// GPU and the flake's `with-gufo` package.
         #[arg(long, value_enum, default_value = "llama.cpp")]
         runtime: server::Engine,
     },

@@ -16,7 +16,7 @@ use std::{
 pub enum Engine {
     #[value(name = "llama.cpp")]
     LlamaCpp,
-    /// Upstream gufo. Pinned by the flake on x86_64-linux only: it is a ROCm build
+    /// Upstream gufo. Pinned by the flake's `with-gufo` package: it is a ROCm build
     /// for AMD Strix Halo GPUs and does not run anywhere else.
     Gufo,
     /// The mikealanni fork of gufo, same limits.
