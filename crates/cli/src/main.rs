@@ -120,7 +120,7 @@ fn benchmark_model(
     for run in 1..=runs {
         eprintln!("Run {run} of {runs}: loading {} ...", model.id);
         // A fresh runtime per run, so no run benefits from another's cached prompts.
-        let mut server = server::Server::start(engine, &path)?;
+        let mut server = server::Server::start(engine, &path, model.chat_template.as_deref())?;
         // One untimed request so one-off start-up costs do not land on the first task.
         server.complete("Hi", 1)?;
 

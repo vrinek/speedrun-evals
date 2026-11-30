@@ -38,9 +38,11 @@ impl Engine {
     }
 
     /// Every layer on the GPU, one request at a time, fixed context so runs compare.
-    fn args(self, model: &Path, port: u16) -> Vec<String> {
+    /// `chat_template` names one of llama.cpp's built-in templates, for model files
+    /// that carry none.
+    fn args(self, model: &Path, port: u16, chat_template: Option<&str>) -> Result<Vec<String>, String> {
         let (model, port) = (model.display().to_string(), port.to_string());
-        let args: Vec<&str> = match self {
+        let mut args: Vec<&str> = match self {
             Engine::LlamaCpp => vec![
                 "--model",
                 &model,
@@ -72,7 +74,19 @@ impl Engine {
                 "8192",
             ],
         };
-        args.into_iter().map(String::from).collect()
+        if let Some(name) = chat_template {
+            match self {
+                // Built-in names only work without Jinja; with it the name is
+                // read as the template source itself.
+                Engine::LlamaCpp => args.extend(["--no-jinja", "--chat-template", name]),
+                Engine::Gufo => {
+                    return Err(format!(
+                        "this model needs the {name} chat template, which gufo cannot be given; use llama.cpp"
+                    ));
+                }
+            }
+        }
+        Ok(args.into_iter().map(String::from).collect())
     }
 
     /// A path that answers 200 once the model is loaded.
@@ -126,7 +140,7 @@ pub struct Server {
 
 impl Server {
     /// Starts the server and waits until the model is loaded.
-    pub fn start(engine: Engine, model: &Path) -> Result<Server, String> {
+    pub fn start(engine: Engine, model: &Path, chat_template: Option<&str>) -> Result<Server, String> {
         let binary = engine.binary();
         // Ask the OS for a free port. Another process could take it before the
         // server binds; the health check below then fails loudly.
@@ -135,7 +149,7 @@ impl Server {
             .map_err(|e| format!("no free port: {e}"))?
             .port();
         let child = Command::new(binary)
-            .args(engine.args(model, port))
+            .args(engine.args(model, port, chat_template)?)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
@@ -265,7 +279,7 @@ mod tests {
     #[test]
     fn each_engine_gets_its_own_command_line() {
         let model = Path::new("/m/x.gguf");
-        let llama: Vec<_> = Engine::LlamaCpp.args(model, 4000);
+        let llama: Vec<_> = Engine::LlamaCpp.args(model, 4000, None).unwrap();
         assert_eq!(Engine::LlamaCpp.binary(), "llama-server");
         assert!(
             llama
@@ -274,9 +288,33 @@ mod tests {
         );
         assert_eq!(Engine::Gufo.binary(), "gufo");
         assert_eq!(
-            Engine::Gufo.args(model, 4000).join(" "),
+            Engine::Gufo.args(model, 4000, None).unwrap().join(" "),
             "serve --host 127.0.0.1 --port 4000 --sessions 1 llm -m /m/x.gguf --served-model-name speedrun -c 8192"
         );
+    }
+
+    #[test]
+    fn llama_cpp_uses_the_named_built_in_chat_template() {
+        let model = Path::new("/m/x.gguf");
+        // With Jinja on, llama.cpp would read the name as template source.
+        let args = Engine::LlamaCpp.args(model, 4000, Some("llama2")).unwrap();
+        assert!(
+            args.join(" ").ends_with("--no-jinja --chat-template llama2"),
+            "{args:?}"
+        );
+        let args = Engine::LlamaCpp.args(model, 4000, None).unwrap();
+        assert!(
+            !args.iter().any(|a| a.contains("jinja") || a.contains("template")),
+            "{args:?}"
+        );
+    }
+
+    #[test]
+    fn gufo_refuses_a_chat_template_it_cannot_be_given() {
+        let err = Engine::Gufo
+            .args(Path::new("/m/x.gguf"), 4000, Some("llama2"))
+            .unwrap_err();
+        assert!(err.contains("llama2"), "{err}");
     }
 
     #[test]
