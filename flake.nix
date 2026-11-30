@@ -37,7 +37,7 @@
             # needs the API, so skip the npm build nixpkgs still expects.
             npmDeps = null;
             # ponytail: upstream's test suite now downloads a model, which the build
-            # sandbox forbids. Skip it; our own smoke test is `speedrun list` in CI.
+            # sandbox forbids. Skip it; re-enable it once upstream stops downloading.
             doCheck = false;
             preConfigure = "";
             nativeBuildInputs = builtins.filter (
@@ -46,7 +46,7 @@
             # nixpkgs bakes its own build number and commit into `--version`; results
             # record that string, so it has to name the source actually built.
             cmakeFlags =
-              builtins.filter (f: !(pkgs.lib.hasInfix "LLAMA_BUILD_" f)) old.cmakeFlags
+              builtins.filter (f: !(pkgs.lib.hasInfix "LLAMA_BUILD_NUMBER" f || pkgs.lib.hasInfix "LLAMA_BUILD_COMMIT" f)) old.cmakeFlags
               ++ [
                 (pkgs.lib.cmakeFeature "LLAMA_BUILD_NUMBER" llamaBuild)
                 (pkgs.lib.cmakeFeature "LLAMA_BUILD_COMMIT" (builtins.substring 0 7 llamaCommit))
