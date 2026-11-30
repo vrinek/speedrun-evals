@@ -60,21 +60,30 @@ pub fn hardware_page(board: &Board) -> String {
     let mut body = format!("<p><a href=\"../index.html\">All hardware</a></p>\n<h1>{label}</h1>\n");
     for (title, entries) in &board.benchmarks {
         body += &format!("<h2>{}</h2>\n{}\n", escape(title), chart(entries));
-        body += "<table>\n<thead><tr><th>Model</th><th>Score</th><th>Time to finish</th><th>Output tokens</th><th>Run on</th></tr></thead>\n<tbody>\n";
+        body += "<table>\n<thead><tr><th>Model</th><th>Score</th><th>Time to finish</th><th>Output tokens</th><th>Reasoning</th><th>Run on</th></tr></thead>\n<tbody>\n";
         for e in entries {
             body += &format!(
-                "<tr><td>{}<span class=\"runtime\">{}</span></td><td>{:.0}%</td><td>{}</td><td>{}</td><td>{}</td></tr>\n",
+                "<tr><td>{}<span class=\"runtime\">{}</span></td><td>{:.0}%</td><td>{}</td><td>{}</td>{}<td>{}</td></tr>\n",
                 escape(&e.model),
                 escape(&e.runtime),
                 e.score * 100.0,
                 duration(e.wall_ms),
                 e.output_tokens,
+                reasoning_cell(e.reasoning_tokens, e.output_tokens),
                 utc_date(e.started_at_unix)
             );
         }
         body += "</tbody>\n</table>\n";
     }
     page(&board.hardware.label(), &body)
+}
+
+/// Reasoning tokens and their share of the output, e.g. `6 (40%)`.
+fn reasoning_cell(reasoning_tokens: Option<u64>, output_tokens: u64) -> String {
+    match reasoning_tokens {
+        Some(r) => format!("<td>{r} ({:.0}%)</td>", r as f64 * 100.0 / output_tokens.max(1) as f64),
+        None => "<td class=\"muted\">not recorded</td>".into(),
+    }
 }
 
 fn page(title: &str, body: &str) -> String {
@@ -134,7 +143,7 @@ mod tests {
         assert!(page.contains("<td>100%</td><td>2.0 s</td>"), "{page}");
         assert!(!page.contains("<bad>"));
         assert!(
-            page.contains("<th>Output tokens</th><th>Run on</th></tr>"),
+            page.contains("<th>Output tokens</th><th>Reasoning</th><th>Run on</th></tr>"),
             "no summary columns: every row is one run"
         );
     }
@@ -162,6 +171,37 @@ mod tests {
         let mut new = run("CPU", "m", 1000, true);
         new.started_at_unix = 1_795_086_923;
         let page = hardware_page(boards(vec![new]).values().next().unwrap());
-        assert!(page.contains("<td>15</td><td>2026-11-19</td></tr>"), "{page}");
+        assert!(
+            page.contains("<td>15</td><td>6 (40%)</td><td>2026-11-19</td></tr>"),
+            "{page}"
+        );
+    }
+
+    #[test]
+    fn hardware_page_shows_how_much_of_the_output_was_reasoning() {
+        let mut none = run("CPU", "plain", 1000, true);
+        none.tasks.iter_mut().for_each(|t| t.reasoning_tokens = Some(0));
+        let mut old = run("CPU", "old", 1000, true);
+        old.schema_version = 1;
+        old.tasks.iter_mut().for_each(|t| t.reasoning_tokens = None);
+        let page = hardware_page(
+            boards(vec![run("CPU", "thinker", 1000, true), none, old])
+                .values()
+                .next()
+                .unwrap(),
+        );
+        assert!(
+            page.contains("<td>thinker<span class=\"runtime\">llama.cpp 1</span></td><td>100%</td><td>1.0 s</td><td>15</td><td>6 (40%)</td>"),
+            "{page}"
+        );
+        assert!(
+            page.contains("<td>plain<span class=\"runtime\">llama.cpp 1</span></td><td>100%</td><td>1.0 s</td><td>15</td><td>0 (0%)</td>"),
+            "{page}"
+        );
+        // Files from before reasoning was recorded say so rather than claim none.
+        assert!(
+            page.contains("<td>old<span class=\"runtime\">llama.cpp 1</span></td><td>100%</td><td>1.0 s</td><td>15</td><td class=\"muted\">not recorded</td>"),
+            "{page}"
+        );
     }
 }

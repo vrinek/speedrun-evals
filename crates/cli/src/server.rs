@@ -205,6 +205,18 @@ impl Completer for Server {
             .map_err(|e| e.to_string())?;
         parse_completion(&response)
     }
+
+    fn count_tokens(&mut self, text: &str) -> Result<u64, String> {
+        let response: Value = self
+            .agent
+            .post(format!("{}/tokenize", self.url))
+            .send_json(tokenize_request(text))
+            .map_err(|e| e.to_string())?
+            .body_mut()
+            .read_json()
+            .map_err(|e| e.to_string())?;
+        parse_token_count(&response)
+    }
 }
 
 /// The name the model is served and requested under.
@@ -220,16 +232,32 @@ fn chat_request(prompt: &str, max_tokens: u32) -> Value {
     })
 }
 
+/// Both runtimes return the reasoning in `reasoning_content`, apart from the answer,
+/// and count it in `completion_tokens`. Only gufo also says how many tokens it was.
 fn parse_completion(response: &Value) -> Result<Completion, String> {
-    let text = response["choices"][0]["message"]["content"].as_str();
+    let message = &response["choices"][0]["message"];
+    let text = message["content"].as_str();
     let output_tokens = response["usage"]["completion_tokens"].as_u64();
     match (text, output_tokens) {
         (Some(text), Some(output_tokens)) => Ok(Completion {
             text: text.to_string(),
             output_tokens,
+            reasoning: message["reasoning_content"].as_str().unwrap_or("").to_string(),
+            reasoning_tokens: response["usage"]["completion_tokens_details"]["reasoning_tokens"].as_u64(),
         }),
         _ => Err(format!("unexpected response from the runtime: {response}")),
     }
+}
+
+fn tokenize_request(text: &str) -> Value {
+    json!({"content": text, "add_special": false, "parse_special": true})
+}
+
+fn parse_token_count(response: &Value) -> Result<u64, String> {
+    response["tokens"]
+        .as_array()
+        .map(|tokens| tokens.len() as u64)
+        .ok_or(format!("unexpected tokenize response from the runtime: {response}"))
 }
 
 /// Raw `--list-devices` output: the GPUs the runtime can use.
@@ -253,6 +281,48 @@ mod tests {
         });
         let completion = parse_completion(&response).unwrap();
         assert_eq!((completion.text.as_str(), completion.output_tokens), ("ANSWER: 4", 5));
+        assert_eq!((completion.reasoning.as_str(), completion.reasoning_tokens), ("", None));
+    }
+
+    #[test]
+    fn reads_the_reasoning_returned_apart_from_the_answer() {
+        // llama.cpp: the thinking in `reasoning_content`, all generated tokens in
+        // `completion_tokens`, and no count of the reasoning part.
+        let llama = json!({
+            "choices": [{"message": {"role": "assistant", "content": "ANSWER: 4", "reasoning_content": "2+2 is 4."}}],
+            "usage": {"prompt_tokens": 20, "completion_tokens": 30},
+        });
+        let completion = parse_completion(&llama).unwrap();
+        assert_eq!(completion.text, "ANSWER: 4");
+        assert_eq!(
+            (completion.reasoning.as_str(), completion.reasoning_tokens),
+            ("2+2 is 4.", None)
+        );
+
+        // gufo also counts the reasoning tokens, the way OpenAI does.
+        let gufo = json!({
+            "choices": [{"message": {"role": "assistant", "content": "ANSWER: 4", "reasoning_content": "2+2 is 4."}}],
+            "usage": {"prompt_tokens": 20, "completion_tokens": 30, "completion_tokens_details": {"reasoning_tokens": 24}},
+        });
+        assert_eq!(parse_completion(&gufo).unwrap().reasoning_tokens, Some(24));
+    }
+
+    #[test]
+    fn counts_tokens_from_a_tokenize_response() {
+        assert_eq!(parse_token_count(&json!({"tokens": [17, 2, 9]})), Ok(3));
+        assert_eq!(parse_token_count(&json!({"tokens": []})), Ok(0));
+        assert!(parse_token_count(&json!({"error": "no"})).unwrap_err().contains("no"));
+    }
+
+    #[test]
+    fn tokenize_requests_count_the_text_as_generated() {
+        let request = tokenize_request("<think>hm");
+        assert_eq!(request["content"], "<think>hm");
+        // No BOS added; special-token text maps to the special token, as it did when generated.
+        assert_eq!(
+            (&request["add_special"], &request["parse_special"]),
+            (&json!(false), &json!(true))
+        );
     }
 
     #[test]

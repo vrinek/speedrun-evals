@@ -34,6 +34,13 @@ Each run writes its own file,
 `results/<your-hardware>/<model>--<benchmark>--<time>.json`. Use `--runs N` for
 a different number of runs.
 
+For every task the file records the time, whether the answer was right, the
+tokens the model wrote and how many of those were reasoning. Reasoning is never
+turned off or given a budget of its own (only the benchmark's `max_tokens`
+limits the whole reply): the model runs with its own defaults, because that is
+what you wait for. The reasoning count shows why one model takes far longer
+than another at the same speed.
+
 For numbers worth comparing, close other heavy programs first. The tool refuses
 to start when the model does not fit in the GPU memory that is free, because
 the runtime would then quietly run part of it on the CPU.

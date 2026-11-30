@@ -12,6 +12,8 @@ pub struct Entry {
     pub score: f64,
     pub wall_ms: u64,
     pub output_tokens: u64,
+    /// The part of `output_tokens` that was reasoning; `None` in older result files.
+    pub reasoning_tokens: Option<u64>,
     pub started_at_unix: u64,
     /// Runtime name and version as recorded, e.g. `llama.cpp 1.0.0 (build 12633, commit 9c10c94)`.
     pub runtime: String,
@@ -36,6 +38,7 @@ pub fn boards(runs: Vec<RunResult>) -> BTreeMap<String, Board> {
             score: run.score(),
             wall_ms: run.wall_ms(),
             output_tokens: run.output_tokens(),
+            reasoning_tokens: run.reasoning_tokens(),
             started_at_unix: run.started_at_unix,
             runtime: format!("{} {}", run.runtime.name, run.runtime.version),
             model: run.model.id,
@@ -82,12 +85,14 @@ pub mod tests {
                     passed: true,
                     wall_ms,
                     output_tokens: 10,
+                    reasoning_tokens: Some(6),
                 },
                 TaskResult {
                     id: "b".into(),
                     passed,
                     wall_ms: 0,
                     output_tokens: 5,
+                    reasoning_tokens: Some(0),
                 },
             ],
         }
@@ -120,6 +125,18 @@ pub mod tests {
         let entries = &boards.values().next().unwrap().benchmarks["quick v1"];
         let seen: Vec<_> = entries.iter().map(|e| (e.model.as_str(), e.score, e.wall_ms)).collect();
         assert_eq!(seen, [("m", 1.0, 300), ("m", 1.0, 900), ("m", 0.5, 100)]);
+    }
+
+    #[test]
+    fn entries_carry_the_reasoning_tokens_when_recorded() {
+        let mut old = run("CPU", "old", 100, true);
+        old.tasks.iter_mut().for_each(|t| t.reasoning_tokens = None);
+        let boards = boards(vec![run("CPU", "new", 200, true), old]);
+        let seen: Vec<_> = boards.values().next().unwrap().benchmarks["quick v1"]
+            .iter()
+            .map(|e| (e.model.as_str(), e.output_tokens, e.reasoning_tokens))
+            .collect();
+        assert_eq!(seen, [("old", 15, None), ("new", 15, Some(6))]);
     }
 
     #[test]

@@ -131,9 +131,10 @@ fn benchmark_model(
         let tasks = runner::run_suite(&suite, &mut server, |task| {
             let mark = if task.passed { "pass" } else { "FAIL" };
             eprintln!(
-                "  {mark}  {:>7.1}s  {:>6} tok  {}",
+                "  {mark}  {:>7.1}s  {:>6} tok  {:>6} reasoning  {}",
                 task.wall_ms as f64 / 1000.0,
                 task.output_tokens,
+                task.reasoning_tokens.unwrap_or(0),
                 task.id
             );
         })?;
@@ -165,10 +166,11 @@ fn benchmark_model(
             .map_err(|e| format!("{}: {e}", file.display()))?;
 
         eprintln!(
-            "Finished in {:.1}s, score {:.0}%, {} output tokens",
+            "Finished in {:.1}s, score {:.0}%, {} output tokens of which {} reasoning",
             result.wall_ms() as f64 / 1000.0,
             result.score() * 100.0,
-            result.output_tokens()
+            result.output_tokens(),
+            result.reasoning_tokens().unwrap_or(0)
         );
         println!("{}", file.display());
     }
