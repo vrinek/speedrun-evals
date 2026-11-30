@@ -29,8 +29,12 @@ svg { width: 100%; height: auto; display: block; }
 .label { fill: var(--text); font-size: 12px; }
 .dot { fill: var(--series); stroke: var(--surface); stroke-width: 2; }
 .hit { fill: transparent; }
-.point:hover .dot { r: 7; }
+.dot { transform-box: fill-box; transform-origin: center; }
+.point:hover .dot { transform: scale(1.4); }
+.key { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--muted); font-size: 0.875rem; }
+.key svg { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; overflow: visible; }
 table { margin-top: 12px; width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; display: block; overflow-x: auto; }
 th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; }
+.runtime { display: block; white-space: normal; color: var(--muted); font-size: 0.8125rem; }
 th { color: var(--muted); font-weight: 500; font-size: 0.875rem; }

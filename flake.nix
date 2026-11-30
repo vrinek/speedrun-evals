@@ -8,10 +8,11 @@
   outputs =
     { self, nixpkgs }:
     let
-      systems = [
-        "x86_64-linux"
-        "aarch64-linux"
-      ];
+      # ponytail: x86_64 only, the one system CI builds. To add aarch64-linux, list
+      # it here, build it in .github/workflows/nix.yml on an arm64 runner, and teach
+      # hardware.rs to name ARM CPUs: arm64 kernels print no `model name` line in
+      # /proc/cpuinfo, so every ARM machine would be filed as "Unknown CPU".
+      systems = [ "x86_64-linux" ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {

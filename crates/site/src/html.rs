@@ -63,8 +63,9 @@ pub fn hardware_page(board: &Board) -> String {
         body += "<table>\n<thead><tr><th>Model</th><th>Score</th><th>Time to finish</th><th>Output tokens</th><th>Reasoning</th><th>Run on</th></tr></thead>\n<tbody>\n";
         for e in entries {
             body += &format!(
-                "<tr><td>{}</td><td>{:.0}%</td><td>{}</td><td>{}</td>{}<td>{}</td></tr>\n",
+                "<tr><td>{}<span class=\"runtime\">{}</span></td><td>{:.0}%</td><td>{}</td><td>{}</td>{}<td>{}</td></tr>\n",
                 escape(&e.model),
+                escape(&e.runtime),
                 e.score * 100.0,
                 duration(e.wall_ms),
                 e.output_tokens,
@@ -136,8 +137,8 @@ mod tests {
         assert!(page.contains("<h2>quick v1</h2>"));
         assert_eq!(page.matches("<svg").count(), 1);
         // Table rows in ranking order, with the headline numbers.
-        let good = page.find("<td>good</td>").unwrap();
-        let bad = page.find("<td>&lt;bad&gt;</td>").unwrap();
+        let good = page.find("<td>good<").unwrap();
+        let bad = page.find("<td>&lt;bad&gt;<").unwrap();
         assert!(good < bad);
         assert!(page.contains("<td>100%</td><td>2.0 s</td>"), "{page}");
         assert!(!page.contains("<bad>"));
@@ -145,6 +146,24 @@ mod tests {
             page.contains("<th>Output tokens</th><th>Reasoning</th><th>Run on</th></tr>"),
             "no summary columns: every row is one run"
         );
+    }
+
+    #[test]
+    fn hardware_page_shows_each_runs_runtime_and_version() {
+        let mut odd = run("CPU", "m", 1000, true);
+        odd.runtime.version = "<1>".into();
+        let page = hardware_page(boards(vec![run("CPU", "m", 2000, true), odd]).values().next().unwrap());
+        // Under the model name rather than in a column of its own, so the table fits the page.
+        assert!(page.contains("<th>Model</th><th>Score</th>"), "{page}");
+        assert!(
+            page.contains("<td>m<span class=\"runtime\">llama.cpp 1</span></td>"),
+            "{page}"
+        );
+        assert!(
+            page.contains("<td>m<span class=\"runtime\">llama.cpp &lt;1&gt;</span></td>"),
+            "{page}"
+        );
+        assert!(!page.contains("<1>"));
     }
 
     #[test]
@@ -172,16 +191,16 @@ mod tests {
                 .unwrap(),
         );
         assert!(
-            page.contains("<td>thinker</td><td>100%</td><td>1.0 s</td><td>15</td><td>6 (40%)</td>"),
+            page.contains("<td>thinker<span class=\"runtime\">llama.cpp 1</span></td><td>100%</td><td>1.0 s</td><td>15</td><td>6 (40%)</td>"),
             "{page}"
         );
         assert!(
-            page.contains("<td>plain</td><td>100%</td><td>1.0 s</td><td>15</td><td>0 (0%)</td>"),
+            page.contains("<td>plain<span class=\"runtime\">llama.cpp 1</span></td><td>100%</td><td>1.0 s</td><td>15</td><td>0 (0%)</td>"),
             "{page}"
         );
         // Files from before reasoning was recorded say so rather than claim none.
         assert!(
-            page.contains("<td>old</td><td>100%</td><td>1.0 s</td><td>15</td><td class=\"muted\">not recorded</td>"),
+            page.contains("<td>old<span class=\"runtime\">llama.cpp 1</span></td><td>100%</td><td>1.0 s</td><td>15</td><td class=\"muted\">not recorded</td>"),
             "{page}"
         );
     }
