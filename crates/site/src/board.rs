@@ -12,7 +12,11 @@ pub struct Entry {
     pub score: f64,
     pub wall_ms: u64,
     pub output_tokens: u64,
+    /// The part of `output_tokens` that was reasoning; `None` in older result files.
+    pub reasoning_tokens: Option<u64>,
     pub started_at_unix: u64,
+    /// Runtime name and version as recorded, e.g. `llama.cpp 1.0.0 (build 12633, commit 9c10c94)`.
+    pub runtime: String,
 }
 
 pub struct Board {
@@ -34,14 +38,10 @@ pub fn boards(runs: Vec<RunResult>) -> BTreeMap<String, Board> {
             score: run.score(),
             wall_ms: run.wall_ms(),
             output_tokens: run.output_tokens(),
+            reasoning_tokens: run.reasoning_tokens(),
             started_at_unix: run.started_at_unix,
-            // ponytail: llama.cpp is the default and stays unnamed; any other runtime is
-            // part of the name, so its runs are their own dots. A runtime column or
-            // filter once there are more than two.
-            model: match run.runtime.name.as_str() {
-                "llama.cpp" => run.model.id,
-                other => format!("{} ({other})", run.model.id),
-            },
+            runtime: format!("{} {}", run.runtime.name, run.runtime.version),
+            model: run.model.id,
         });
     }
     for entries in boards.values_mut().flat_map(|board| board.benchmarks.values_mut()) {
@@ -85,12 +85,14 @@ pub mod tests {
                     passed: true,
                     wall_ms,
                     output_tokens: 10,
+                    reasoning_tokens: Some(6),
                 },
                 TaskResult {
                     id: "b".into(),
                     passed,
                     wall_ms: 0,
                     output_tokens: 5,
+                    reasoning_tokens: Some(0),
                 },
             ],
         }
@@ -126,15 +128,39 @@ pub mod tests {
     }
 
     #[test]
-    fn a_runtime_other_than_llama_cpp_is_named_beside_the_model() {
+    fn entries_carry_the_reasoning_tokens_when_recorded() {
+        let mut old = run("CPU", "old", 100, true);
+        old.tasks.iter_mut().for_each(|t| t.reasoning_tokens = None);
+        let boards = boards(vec![run("CPU", "new", 200, true), old]);
+        let seen: Vec<_> = boards.values().next().unwrap().benchmarks["quick v1"]
+            .iter()
+            .map(|e| (e.model.as_str(), e.output_tokens, e.reasoning_tokens))
+            .collect();
+        assert_eq!(seen, [("old", 15, None), ("new", 15, Some(6))]);
+    }
+
+    #[test]
+    fn the_runtime_is_kept_apart_from_the_model_name() {
         let mut gufo = run("CPU", "m", 100, true);
         gufo.runtime.name = "gufo".into();
         let boards = boards(vec![run("CPU", "m", 200, true), gufo]);
-        let names: Vec<_> = boards.values().next().unwrap().benchmarks["quick v1"]
+        let seen: Vec<_> = boards.values().next().unwrap().benchmarks["quick v1"]
             .iter()
-            .map(|e| e.model.as_str())
+            .map(|e| (e.model.as_str(), e.runtime.as_str()))
             .collect();
-        assert_eq!(names, ["m (gufo)", "m"]);
+        assert_eq!(seen, [("m", "gufo 1"), ("m", "llama.cpp 1")]);
+    }
+
+    #[test]
+    fn every_entry_names_its_runtime_and_version() {
+        let mut newer = run("CPU", "m", 100, true);
+        newer.runtime.version = "2 (build 12633)".into();
+        let boards = boards(vec![run("CPU", "m", 200, true), newer]);
+        let runtimes: Vec<_> = boards.values().next().unwrap().benchmarks["quick v1"]
+            .iter()
+            .map(|e| e.runtime.as_str())
+            .collect();
+        assert_eq!(runtimes, ["llama.cpp 2 (build 12633)", "llama.cpp 1"]);
     }
 
     #[test]
