@@ -1,5 +1,5 @@
 //! Starts a runtime's server for one model and talks to it over the OpenAI API.
-//! llama.cpp's binary comes from the Nix flake, which is what pins its version.
+//! The binaries come from the Nix flake, which is what pins their versions.
 
 use crate::runner::{Completer, Completion};
 use serde_json::{Value, json};
@@ -16,9 +16,12 @@ use std::{
 pub enum Engine {
     #[value(name = "llama.cpp")]
     LlamaCpp,
-    /// ponytail: gufo is not in the flake, so it must be on PATH and its version is
-    /// whatever was built there. Package it in the flake once it builds unpatched.
+    /// Upstream gufo. Pinned by the flake on x86_64-linux only: it is a ROCm build
+    /// for AMD Strix Halo GPUs and does not run anywhere else.
     Gufo,
+    /// The mikealanni fork of gufo, same limits.
+    #[value(name = "gufo-mikealanni")]
+    GufoMikealanni,
 }
 
 impl Engine {
@@ -27,6 +30,7 @@ impl Engine {
         match self {
             Engine::LlamaCpp => "llama.cpp",
             Engine::Gufo => "gufo",
+            Engine::GufoMikealanni => "gufo-mikealanni",
         }
     }
 
@@ -34,6 +38,7 @@ impl Engine {
         match self {
             Engine::LlamaCpp => "llama-server",
             Engine::Gufo => "gufo",
+            Engine::GufoMikealanni => "gufo-mikealanni",
         }
     }
 
@@ -55,7 +60,7 @@ impl Engine {
                 "--parallel",
                 "1",
             ],
-            Engine::Gufo => vec![
+            Engine::Gufo | Engine::GufoMikealanni => vec![
                 "serve",
                 "--host",
                 "127.0.0.1",
@@ -79,14 +84,14 @@ impl Engine {
     fn ready_path(self) -> &'static str {
         match self {
             Engine::LlamaCpp => "/health",
-            Engine::Gufo => "/v1/models",
+            Engine::Gufo | Engine::GufoMikealanni => "/v1/models",
         }
     }
 
     fn parse_version(self, output: &str) -> Option<String> {
         let prefix = match self {
             Engine::LlamaCpp => "version:",
-            Engine::Gufo => "gufo version",
+            Engine::Gufo | Engine::GufoMikealanni => "gufo version",
         };
         output
             .lines()
@@ -276,6 +281,23 @@ mod tests {
         assert_eq!(
             Engine::Gufo.args(model, 4000).join(" "),
             "serve --host 127.0.0.1 --port 4000 --sessions 1 llm -m /m/x.gguf --served-model-name speedrun -c 8192"
+        );
+    }
+
+    #[test]
+    fn the_gufo_fork_differs_from_gufo_only_in_name_and_binary() {
+        use clap::ValueEnum;
+        let (gufo, fork) = (Engine::Gufo, Engine::GufoMikealanni);
+        // The name recorded in results is exactly the `--runtime` value.
+        assert_eq!(fork.name(), "gufo-mikealanni");
+        assert_eq!(fork.to_possible_value().unwrap().get_name(), fork.name());
+        assert_eq!(fork.binary(), "gufo-mikealanni");
+        let model = Path::new("/models/m.gguf");
+        assert_eq!(fork.args(model, 4000), gufo.args(model, 4000));
+        assert_eq!(fork.ready_path(), gufo.ready_path());
+        assert_eq!(
+            fork.parse_version("gufo version 1.2 (abc)").as_deref(),
+            Some("1.2 (abc)")
         );
     }
 
