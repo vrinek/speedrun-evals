@@ -19,9 +19,9 @@ There are two parts:
 
 ## Run a benchmark
 
-You need Linux and [Nix](https://nixos.org/download/). Nothing else: the tool
-brings its own pinned inference runtime (llama.cpp with Vulkan) and GPU drivers,
-so everybody measures with the same software.
+You need Linux on x86_64 and [Nix](https://nixos.org/download/). Nothing else:
+the tool brings its own pinned inference runtime (llama.cpp with Vulkan) and GPU
+drivers, so everybody measures with the same software.
 
 ```sh
 nix --extra-experimental-features 'nix-command flakes' run github:vrinek/speedrun-evals -- list
@@ -40,7 +40,7 @@ the runtime would then quietly run part of it on the CPU.
 
 ### Known limits
 
-- Linux only.
+- Linux on x86_64 only. ARM machines are not built or tested yet.
 - GPUs work through Mesa's Vulkan drivers: AMD and Intel. The proprietary
   NVIDIA driver is not supported yet; without a usable GPU the run uses the CPU
   and the result says so.
