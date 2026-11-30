@@ -5,8 +5,20 @@
   # contributor runs. Updating it changes the runtime for all future results.
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+  # The gufo runtimes, upstream and the mikealanni fork. flake.lock pins the commit
+  # of each. Neither follows our nixpkgs: gufo pins its own, for the ROCm version
+  # it is written against.
+  inputs.gufo.url = "github:gufo-org/gufo";
+  # Pinned by commit, on the fork-enhancements branch.
+  inputs.gufo-mikealanni.url = "github:mikealanni/gufo/f83230e05da28460a203e9bc3f9419eeb270329f";
+
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      gufo,
+      gufo-mikealanni,
+    }:
     let
       # ponytail: x86_64 only, the one system CI builds. To add aarch64-linux, list
       # it here, build it in .github/workflows/nix.yml on an arm64 runner, and teach
@@ -53,8 +65,25 @@
                 (pkgs.lib.cmakeFeature "LLAMA_BUILD_COMMIT" (builtins.substring 0 7 llamaCommit))
               ];
           });
+          # gufo is a ROCm build for AMD Strix Halo GPUs only.
+          gufoRuntimes = [
+            gufo.packages.x86_64-linux.release
+            # Both install a binary called `gufo`, so the fork gets its own name.
+            (pkgs.runCommand "gufo-mikealanni" { } ''
+              mkdir -p $out/bin
+              ln -s ${
+                # ponytail: the fork's CMake asks for rocsolver, which its Nix package
+                # does not list. Drop this override once the fork's package does.
+                gufo-mikealanni.packages.x86_64-linux.release.overrideAttrs (old: {
+                  buildInputs = old.buildInputs ++ [
+                    gufo-mikealanni.inputs.nixpkgs.legacyPackages.x86_64-linux.rocmPackages.rocsolver
+                  ];
+                })
+              }/bin/gufo $out/bin/gufo-mikealanni
+            '')
+          ];
         in
-        {
+        rec {
           default = pkgs.rustPlatform.buildRustPackage {
             pname = "speedrun-evals";
             version = "0.1.0";
@@ -87,6 +116,16 @@
               mainProgram = "speedrun";
             };
           };
+          # The same CLI with the gufo runtimes on its PATH as well. Kept out of
+          # `default` because without gufo's binary cache they compile the ROCm
+          # toolchain, which takes over an hour and helps nobody without that GPU.
+          with-gufo = pkgs.runCommand "speedrun-evals-with-gufo" {
+            nativeBuildInputs = [ pkgs.makeWrapper ];
+            meta.mainProgram = "speedrun";
+          } ''
+            makeWrapper ${default}/bin/speedrun $out/bin/speedrun \
+              --prefix PATH : ${pkgs.lib.makeBinPath gufoRuntimes}
+          '';
         }
       );
 
