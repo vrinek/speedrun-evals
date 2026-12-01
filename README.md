@@ -77,7 +77,7 @@ The fork has no cache and always builds from source.
   and the result says so.
 - Two benchmarks so far. `quick` is a small sanity check that strong models
   all pass. `hard` asks for many careful steps per task (arithmetic, logic
-  puzzles, Python code reading, exact instructions, long inputs) and should
+  puzzles, reading code in five languages, exact instructions, long inputs) and should
   keep good models well below 100%; that is an estimate until results arrive.
   More benchmarks are the most useful thing to contribute.
 

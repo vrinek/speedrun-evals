@@ -1,8 +1,8 @@
 # Hard: tasks that need many careful steps, for models that pass `quick`.
 # Every answer is recomputed from its prompt by crates/cli/tests/hard_suite.rs;
 # a new task needs a check there too. Skills covered, in order: multi-step
-# arithmetic, logic and search, Python code reading, exact instruction
-# following, and reading long inputs.
+# arithmetic, logic and search, code reading (Python, Rust, JavaScript, C and
+# Go), exact instruction following, and reading long inputs.
 name = "hard"
 version = 1
 instructions = """
@@ -168,6 +168,159 @@ What does this Python 3 program print?
 vals = [-7 // 2, -7 % 3, 7 // -2, 7 % -3, round(2.5), round(3.5), int(-2.7)]
 print(sum(vals))'''
 answer = "-4"
+
+[[task]]
+id = "rust-shadow"
+prompt = '''
+What does this Rust program print?
+
+fn main() {
+    let x = 5;
+    let x = {
+        let x = x * 2;
+        x + 1
+    };
+    let mut v = vec![x; 3];
+    for (i, e) in v.iter_mut().enumerate() {
+        *e += i as i32 * x;
+    }
+    v.retain(|e| e % 2 == 1);
+    println!("{}", v.iter().sum::<i32>());
+}'''
+answer = "44"
+
+[[task]]
+id = "rust-wrap"
+prompt = '''
+What does this Rust program print?
+
+fn main() {
+    let a: u8 = 250;
+    let b = a.wrapping_add(10);
+    let c = a.saturating_add(10);
+    let d = (a as i8) as i32;
+    let e = a.checked_mul(2).unwrap_or(7);
+    println!("{}", b as i32 + c as i32 + d + e as i32);
+}'''
+answer = "260"
+
+[[task]]
+id = "rust-sort"
+prompt = '''
+What does this Rust program print?
+
+fn main() {
+    let words = ["delta", "alpha", "echo", "bravo", "charlie"];
+    let mut sorted = words.to_vec();
+    sorted.sort_by_key(|w| (w.len(), *w));
+    let s: String = sorted
+        .iter()
+        .zip(1..)
+        .filter(|(_, i)| i % 2 == 1)
+        .map(|(w, i)| w.chars().nth(i % 4).unwrap())
+        .collect();
+    println!("{s}");
+}'''
+answer = "cvh"
+
+[[task]]
+id = "rust-dedup"
+prompt = '''
+What does this Rust code print?
+
+let mut v = vec![3, 1, 2, 1];
+v.dedup();
+v.sort();
+println!("{:?}", v);
+
+Write exactly what it prints, with the brackets, commas and spaces.'''
+answer = "[1, 1, 2, 3]"
+
+[[task]]
+id = "js-coerce"
+prompt = '''
+What does this JavaScript program print?
+
+const parts = [1 + "2", "3" * "4", [] + [], [10, 9, 1].sort()[0], typeof null, 0.1 + 0.2 === 0.3];
+console.log(parts.join("|"));
+
+Write exactly what it prints.'''
+answer = "12|12||1|object|false"
+
+[[task]]
+id = "js-closure"
+prompt = '''
+What does this JavaScript program print?
+
+var fns = [];
+for (var i = 0; i < 3; i++) {
+  fns.push(() => i * 2);
+}
+for (let j = 0; j < 3; j++) {
+  fns.push(() => j * 2);
+}
+console.log(fns.map((f) => f()).join(","));
+
+Write exactly what it prints.'''
+answer = "6,6,6,0,2,4"
+
+[[task]]
+id = "c-int"
+prompt = '''
+What does this C program print?
+
+#include <stdio.h>
+
+int main(void) {
+    int a = 7, b = 2;
+    unsigned char c = 250;
+    c += 10;
+    int d = a / b * b + a % b + (a > b) + (-a / b) + c;
+    printf("%d\n", d);
+    return 0;
+}'''
+answer = "9"
+
+[[task]]
+id = "c-pointer"
+prompt = '''
+What does this C program print?
+
+#include <stdio.h>
+
+int main(void) {
+    int v[] = {4, 8, 15, 16, 23, 42};
+    int *p = v + 1;
+    int x = *p++;
+    int y = *++p;
+    int z = p[-2] + *(v + 5) - (int)(p - v);
+    printf("%d %d %d\n", x, y, z);
+    return 0;
+}
+
+Write exactly what it prints.'''
+answer = "8 16 47"
+
+[[task]]
+id = "go-slices"
+prompt = '''
+What does this Go program print?
+
+package main
+
+import "fmt"
+
+func main() {
+	a := []int{1, 2, 3, 4, 5}
+	b := a[1:3]
+	b = append(b, 99)
+	b[0] = 7
+	_ = append(a[:1], 50)
+	fmt.Println(a, len(b), cap(b))
+}
+
+Write exactly what it prints, with the brackets and spaces.'''
+answer = "[1 50 3 99 5] 3 4"
 
 [[task]]
 id = "filter-words"

@@ -22,6 +22,15 @@ const CHECKED: &[&str] = &[
     "python-slices",
     "python-calls",
     "python-floor",
+    "rust-shadow",
+    "rust-wrap",
+    "rust-sort",
+    "rust-dedup",
+    "js-coerce",
+    "js-closure",
+    "c-int",
+    "c-pointer",
+    "go-slices",
     "filter-words",
     "second-letters",
     "letter-count",
@@ -475,6 +484,239 @@ print(sum(vals))"#,
         (-2.7f64).trunc() as i64,
     ];
     check("python-floor", vals.iter().sum::<i64>());
+}
+
+// The Rust tasks run the very program the prompt shows.
+
+#[test]
+fn rust_shadow() {
+    quotes(
+        "rust-shadow",
+        r#"
+fn main() {
+    let x = 5;
+    let x = {
+        let x = x * 2;
+        x + 1
+    };
+    let mut v = vec![x; 3];
+    for (i, e) in v.iter_mut().enumerate() {
+        *e += i as i32 * x;
+    }
+    v.retain(|e| e % 2 == 1);
+    println!("{}", v.iter().sum::<i32>());
+}"#,
+    );
+    let x = 5;
+    let x = {
+        let x = x * 2;
+        x + 1
+    };
+    let mut v = vec![x; 3];
+    for (i, e) in v.iter_mut().enumerate() {
+        *e += i as i32 * x;
+    }
+    v.retain(|e| e % 2 == 1);
+    check("rust-shadow", v.iter().sum::<i32>());
+}
+
+#[test]
+fn rust_wrap() {
+    quotes(
+        "rust-wrap",
+        r#"
+fn main() {
+    let a: u8 = 250;
+    let b = a.wrapping_add(10);
+    let c = a.saturating_add(10);
+    let d = (a as i8) as i32;
+    let e = a.checked_mul(2).unwrap_or(7);
+    println!("{}", b as i32 + c as i32 + d + e as i32);
+}"#,
+    );
+    let a: u8 = 250;
+    let b = a.wrapping_add(10);
+    let c = a.saturating_add(10);
+    let d = (a as i8) as i32;
+    let e = a.checked_mul(2).unwrap_or(7);
+    check("rust-wrap", b as i32 + c as i32 + d + e as i32);
+}
+
+#[test]
+fn rust_sort() {
+    quotes(
+        "rust-sort",
+        r#"
+fn main() {
+    let words = ["delta", "alpha", "echo", "bravo", "charlie"];
+    let mut sorted = words.to_vec();
+    sorted.sort_by_key(|w| (w.len(), *w));
+    let s: String = sorted
+        .iter()
+        .zip(1..)
+        .filter(|(_, i)| i % 2 == 1)
+        .map(|(w, i)| w.chars().nth(i % 4).unwrap())
+        .collect();
+    println!("{s}");
+}"#,
+    );
+    let words = ["delta", "alpha", "echo", "bravo", "charlie"];
+    let mut sorted = words.to_vec();
+    sorted.sort_by_key(|w| (w.len(), *w));
+    let s: String = sorted
+        .iter()
+        .zip(1..)
+        .filter(|(_, i)| i % 2 == 1)
+        .map(|(w, i)| w.chars().nth(i % 4).unwrap())
+        .collect();
+    check("rust-sort", s);
+}
+
+#[test]
+fn rust_dedup() {
+    quotes(
+        "rust-dedup",
+        r#"
+let mut v = vec![3, 1, 2, 1];
+v.dedup();
+v.sort();
+println!("{:?}", v);"#,
+    );
+    let mut v = vec![3, 1, 2, 1];
+    v.dedup();
+    v.sort();
+    check("rust-dedup", format!("{v:?}"));
+}
+
+// ponytail: the JavaScript, C and Go tasks are modelled in Rust, like the Python
+// ones, so the test needs no other toolchain. Each program was also run once with
+// the real one (node, gcc, go) when the task was written; do the same for new ones.
+
+#[test]
+fn js_coerce() {
+    quotes(
+        "js-coerce",
+        r#"
+const parts = [1 + "2", "3" * "4", [] + [], [10, 9, 1].sort()[0], typeof null, 0.1 + 0.2 === 0.3];
+console.log(parts.join("|"));"#,
+    );
+    // sort() without a comparator orders by the elements' string forms.
+    let mut by_text = [10, 9, 1];
+    by_text.sort_by_key(|n| n.to_string());
+    let parts = [
+        format!("{}{}", 1, "2"), // number + string concatenates
+        (3 * 4).to_string(),     // * turns both strings into numbers
+        String::new(),           // two empty arrays become two empty strings
+        by_text[0].to_string(),
+        "object".to_string(),           // typeof null
+        (0.1 + 0.2 == 0.3).to_string(), // doubles, as in JavaScript
+    ];
+    check("js-coerce", parts.join("|"));
+}
+
+#[test]
+fn js_closure() {
+    quotes(
+        "js-closure",
+        r#"
+var fns = [];
+for (var i = 0; i < 3; i++) {
+  fns.push(() => i * 2);
+}
+for (let j = 0; j < 3; j++) {
+  fns.push(() => j * 2);
+}
+console.log(fns.map((f) => f()).join(","));"#,
+    );
+    // `var i` is one variable, read after the loop has left it at 3; `let j` is a
+    // fresh variable per iteration.
+    let i = 3;
+    let out: Vec<String> = (0..3)
+        .map(|_| i * 2)
+        .chain((0..3).map(|j| j * 2))
+        .map(|n| n.to_string())
+        .collect();
+    check("js-closure", out.join(","));
+}
+
+#[test]
+fn c_int() {
+    quotes(
+        "c-int",
+        r#"
+#include <stdio.h>
+
+int main(void) {
+    int a = 7, b = 2;
+    unsigned char c = 250;
+    c += 10;
+    int d = a / b * b + a % b + (a > b) + (-a / b) + c;
+    printf("%d\n", d);
+    return 0;
+}"#,
+    );
+    // Rust's integer / and % truncate toward zero, as C's do.
+    let (a, b) = (7i32, 2i32);
+    let c = 250u8.wrapping_add(10);
+    check("c-int", a / b * b + a % b + (a > b) as i32 + (-a / b) + c as i32);
+}
+
+#[test]
+fn c_pointer() {
+    quotes(
+        "c-pointer",
+        r#"
+#include <stdio.h>
+
+int main(void) {
+    int v[] = {4, 8, 15, 16, 23, 42};
+    int *p = v + 1;
+    int x = *p++;
+    int y = *++p;
+    int z = p[-2] + *(v + 5) - (int)(p - v);
+    printf("%d %d %d\n", x, y, z);
+    return 0;
+}"#,
+    );
+    // The pointer is modelled as an index into v.
+    let v = [4, 8, 15, 16, 23, 42];
+    let mut p = 1;
+    let x = v[p];
+    p += 1;
+    p += 1;
+    let y = v[p];
+    let z = v[p - 2] + v[5] - p as i32;
+    check("c-pointer", format!("{x} {y} {z}"));
+}
+
+#[test]
+fn go_slices() {
+    quotes(
+        "go-slices",
+        "
+package main
+
+import \"fmt\"
+
+func main() {
+\ta := []int{1, 2, 3, 4, 5}
+\tb := a[1:3]
+\tb = append(b, 99)
+\tb[0] = 7
+\t_ = append(a[:1], 50)
+\tfmt.Println(a, len(b), cap(b))
+}",
+    );
+    // b shares a's array from index 1, so appending within its capacity (4) and
+    // writing through it both change a. So does appending to a[:1].
+    let mut a = [1, 2, 3, 4, 5];
+    let (b_start, mut b_len, b_cap) = (1, 2, a.len() - 1);
+    a[b_start + b_len] = 99;
+    b_len += 1;
+    a[b_start] = 7;
+    a[1] = 50;
+    let shown: Vec<String> = a.iter().map(|n| n.to_string()).collect();
+    check("go-slices", format!("[{}] {b_len} {b_cap}", shown.join(" ")));
 }
 
 #[test]
