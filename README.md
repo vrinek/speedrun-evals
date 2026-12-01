@@ -19,9 +19,9 @@ There are two parts:
 
 ## Run a benchmark
 
-You need Linux and [Nix](https://nixos.org/download/). Nothing else: the tool
-brings its own pinned inference runtime (llama.cpp with Vulkan) and GPU drivers,
-so everybody measures with the same software.
+You need Linux on x86_64 and [Nix](https://nixos.org/download/). Nothing else:
+the tool brings its own pinned inference runtime (llama.cpp with Vulkan) and GPU
+drivers, so everybody measures with the same software.
 
 ```sh
 nix --extra-experimental-features 'nix-command flakes' run github:vrinek/speedrun-evals -- list
@@ -34,13 +34,44 @@ Each run writes its own file,
 `results/<your-hardware>/<model>--<benchmark>--<time>.json`. Use `--runs N` for
 a different number of runs, and `--benchmark hard` for the harder benchmark.
 
+For every task the file records the time, whether the answer was right, the
+tokens the model wrote and how many of those were reasoning. Reasoning is never
+turned off or given a budget of its own (only the benchmark's `max_tokens`
+limits the whole reply): the model runs with its own defaults, because that is
+what you wait for. The reasoning count shows why one model takes far longer
+than another at the same speed.
+
 For numbers worth comparing, close other heavy programs first. The tool refuses
 to start when the model does not fit in the GPU memory that is free, because
 the runtime would then quietly run part of it on the CPU.
 
+### Other runtimes
+
+`run` uses llama.cpp unless told otherwise. Two more runtimes are pinned in the
+flake, for machines with an AMD Strix Halo GPU (they are ROCm builds for that
+GPU and run nowhere else):
+
+| `--runtime` | What it is |
+|---|---|
+| `gufo` | [gufo](https://github.com/gufo-org/gufo), as its authors publish it |
+| `gufo-mikealanni` | the [mikealanni fork](https://github.com/mikealanni/gufo) of gufo, branch `fork-enhancements` |
+
+They come with a separate package, `with-gufo`, because building them takes
+over an hour unless a binary cache has them:
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' run github:vrinek/speedrun-evals#with-gufo -- run qwen3.8-27b-q8_0 --runtime gufo
+```
+
+gufo's authors run a binary cache. To use it, add
+`--extra-substituters https://gufo.cachix.org --extra-trusted-public-keys gufo.cachix.org-1:rfZe3n4lHINgyoACKzs5EthIZmBNvEyCCtufUpth0PE=`
+to the command; Nix only honours that for
+[trusted users](https://nix.dev/manual/nix/latest/command-ref/conf-file#conf-trusted-users).
+The fork has no cache and always builds from source.
+
 ### Known limits
 
-- Linux only.
+- Linux on x86_64 only. ARM machines are not built or tested yet.
 - GPUs work through Mesa's Vulkan drivers: AMD and Intel. The proprietary
   NVIDIA driver is not supported yet; without a usable GPU the run uses the CPU
   and the result says so.

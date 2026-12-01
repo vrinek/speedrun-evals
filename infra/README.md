@@ -55,3 +55,10 @@ Watch it with `journalctl --user -u speedrun-manager -f`. Stop it with
 The model is expected as a unix socket at `$XDG_RUNTIME_DIR/flashnext.sock`
 speaking the OpenAI API, with model id `qwen38-flash-next`. To use another
 model, change `manager/pi/models.json` and the socket path in the service.
+
+`manager/pi/models.json` sends `Connection: close` with every request. Without
+it, Pi's HTTP client (undici) keeps each connection open after the response and
+closes it after 4 seconds idle or when Pi exits. The model server then sees a
+connection that ends without a request, logs it as HTTP 400 with no method or
+path, and, if it serves one connection at a time, waits on it for up to those 4
+seconds. A new local connection per request costs next to nothing.

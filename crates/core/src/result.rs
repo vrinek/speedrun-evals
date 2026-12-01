@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-/// Bump when the result file format changes incompatibly.
-pub const SCHEMA_VERSION: u32 = 1;
+/// Bump when the result file format changes. Files of every older version stay
+/// readable, so results already submitted keep their place on the website.
+/// Version 2 added `reasoning_tokens` to every task.
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// One benchmark run of one model on one machine. This is the file format
 /// contributors submit under `results/`, so unknown fields are rejected.
@@ -56,19 +58,44 @@ pub struct TaskResult {
     pub passed: bool,
     pub wall_ms: u64,
     pub output_tokens: u64,
+    /// How many of `output_tokens` were reasoning: the thinking the runtime returns
+    /// apart from the answer. Every task has it from schema version 2; before that
+    /// it was not recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning_tokens: Option<u64>,
 }
 
 impl RunResult {
     pub fn from_json(text: &str) -> Result<RunResult, String> {
         let run: RunResult = serde_json::from_str(text).map_err(|e| e.to_string())?;
-        if run.schema_version != SCHEMA_VERSION {
-            return Err(format!(
-                "unsupported schema_version {}, expected {SCHEMA_VERSION}",
-                run.schema_version
-            ));
-        }
         if run.tasks.is_empty() {
             return Err("run has no tasks".into());
+        }
+        match run.schema_version {
+            1 => {
+                if run.tasks.iter().any(|t| t.reasoning_tokens.is_some()) {
+                    return Err("reasoning_tokens needs schema_version 2".into());
+                }
+            }
+            SCHEMA_VERSION => {
+                for task in &run.tasks {
+                    match task.reasoning_tokens {
+                        None => return Err(format!("task {}: no reasoning_tokens", task.id)),
+                        Some(r) if r > task.output_tokens => {
+                            return Err(format!(
+                                "task {}: reasoning_tokens {r} is more than output_tokens {}",
+                                task.id, task.output_tokens
+                            ));
+                        }
+                        Some(_) => {}
+                    }
+                }
+            }
+            other => {
+                return Err(format!(
+                    "unsupported schema_version {other}, expected 1 to {SCHEMA_VERSION}"
+                ));
+            }
         }
         Ok(run)
     }
@@ -85,6 +112,12 @@ impl RunResult {
 
     pub fn output_tokens(&self) -> u64 {
         self.tasks.iter().map(|t| t.output_tokens).sum()
+    }
+
+    /// The part of `output_tokens` that was reasoning, or `None` for a file
+    /// from before reasoning was recorded.
+    pub fn reasoning_tokens(&self) -> Option<u64> {
+        self.tasks.iter().map(|t| t.reasoning_tokens).sum()
     }
 }
 
@@ -159,24 +192,28 @@ mod tests {
                     passed: true,
                     wall_ms: 1500,
                     output_tokens: 100,
+                    reasoning_tokens: Some(80),
                 },
                 TaskResult {
                     id: "b".into(),
                     passed: false,
                     wall_ms: 500,
                     output_tokens: 40,
+                    reasoning_tokens: Some(0),
                 },
                 TaskResult {
                     id: "c".into(),
                     passed: true,
                     wall_ms: 1000,
                     output_tokens: 60,
+                    reasoning_tokens: Some(60),
                 },
                 TaskResult {
                     id: "d".into(),
                     passed: true,
                     wall_ms: 1000,
                     output_tokens: 50,
+                    reasoning_tokens: Some(10),
                 },
             ],
         }
@@ -195,6 +232,50 @@ mod tests {
         assert_eq!(run.wall_ms(), 4000);
         assert_eq!(run.score(), 0.75);
         assert_eq!(run.output_tokens(), 250);
+        assert_eq!(run.reasoning_tokens(), Some(150));
+    }
+
+    /// A task as schema version 1 wrote it, before reasoning was recorded.
+    const V1_TASK: &str = r#"{"id":"a","passed":true,"wall_ms":1500,"output_tokens":100}"#;
+
+    fn v1_json(task: &str) -> String {
+        let mut run = serde_json::to_value(sample()).unwrap();
+        run["schema_version"] = 1.into();
+        run["tasks"] = serde_json::from_str(&format!("[{task}]")).unwrap();
+        run.to_string()
+    }
+
+    #[test]
+    fn reads_version_1_files_which_do_not_record_reasoning() {
+        let run = RunResult::from_json(&v1_json(V1_TASK)).unwrap();
+        assert_eq!(run.schema_version, 1);
+        assert_eq!(run.tasks[0].reasoning_tokens, None);
+        assert_eq!(run.reasoning_tokens(), None);
+        // Re-serialised, a version 1 run is still a version 1 file.
+        assert!(!serde_json::to_string(&run).unwrap().contains("reasoning_tokens"));
+    }
+
+    #[test]
+    fn a_version_1_file_cannot_carry_reasoning_tokens() {
+        let task = V1_TASK.replace('}', ",\"reasoning_tokens\":5}");
+        let err = RunResult::from_json(&v1_json(&task)).unwrap_err();
+        assert!(err.contains("reasoning_tokens"), "{err}");
+    }
+
+    #[test]
+    fn current_files_record_reasoning_for_every_task() {
+        let mut run = sample();
+        run.tasks[2].reasoning_tokens = None;
+        let err = RunResult::from_json(&serde_json::to_string(&run).unwrap()).unwrap_err();
+        assert!(err.contains("reasoning_tokens") && err.contains("task c"), "{err}");
+    }
+
+    #[test]
+    fn reasoning_is_part_of_the_output() {
+        let mut run = sample();
+        run.tasks[1].reasoning_tokens = Some(41);
+        let err = RunResult::from_json(&serde_json::to_string(&run).unwrap()).unwrap_err();
+        assert!(err.contains("task b"), "{err}");
     }
 
     #[test]
@@ -207,10 +288,12 @@ mod tests {
 
     #[test]
     fn rejects_other_schema_versions() {
-        let mut run = sample();
-        run.schema_version = SCHEMA_VERSION + 1;
-        let err = RunResult::from_json(&serde_json::to_string(&run).unwrap()).unwrap_err();
-        assert!(err.contains("schema_version"), "{err}");
+        for version in [0, SCHEMA_VERSION + 1] {
+            let mut run = sample();
+            run.schema_version = version;
+            let err = RunResult::from_json(&serde_json::to_string(&run).unwrap()).unwrap_err();
+            assert!(err.contains("schema_version"), "{err}");
+        }
     }
 
     #[test]

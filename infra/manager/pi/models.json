@@ -4,6 +4,7 @@
       "baseUrl": "http://127.0.0.1:8126/v1",
       "api": "openai-completions",
       "apiKey": "none",
+      "headers": { "Connection": "close" },
       "compat": { "supportsDeveloperRole": false, "supportsReasoningEffort": false },
       "models": [
         { "id": "qwen38-flash-next", "reasoning": true, "thinkingLevelMap": { "off": null },

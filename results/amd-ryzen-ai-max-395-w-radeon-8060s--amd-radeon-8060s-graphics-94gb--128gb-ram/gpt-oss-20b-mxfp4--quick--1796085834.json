@@ -1,0 +1,196 @@
+{
+  "schema_version": 2,
+  "cli_version": "0.1.0",
+  "started_at_unix": 1796085834,
+  "hardware": {
+    "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+    "ram_gb": 128,
+    "gpus": [
+      {
+        "name": "AMD Radeon 8060S Graphics",
+        "vram_gb": 94
+      }
+    ],
+    "os": "Linux 7.2.11-arch1-1"
+  },
+  "model": {
+    "id": "gpt-oss-20b-mxfp4",
+    "sha256": "65d06d31a3977d553cb3af137b5c26b5f1e9297a6aaa29ae7caa98788cde53ab"
+  },
+  "runtime": {
+    "name": "llama.cpp",
+    "version": "1.0.0 (build 12633, commit 9c10c94)"
+  },
+  "benchmark": "quick",
+  "benchmark_version": 1,
+  "tasks": [
+    {
+      "id": "multiply",
+      "passed": true,
+      "wall_ms": 1299,
+      "output_tokens": 94,
+      "reasoning_tokens": 80
+    },
+    {
+      "id": "add",
+      "passed": true,
+      "wall_ms": 2551,
+      "output_tokens": 189,
+      "reasoning_tokens": 117
+    },
+    {
+      "id": "power",
+      "passed": true,
+      "wall_ms": 4412,
+      "output_tokens": 332,
+      "reasoning_tokens": 131
+    },
+    {
+      "id": "remainder",
+      "passed": true,
+      "wall_ms": 1942,
+      "output_tokens": 143,
+      "reasoning_tokens": 62
+    },
+    {
+      "id": "sum-to-100",
+      "passed": true,
+      "wall_ms": 2541,
+      "output_tokens": 189,
+      "reasoning_tokens": 54
+    },
+    {
+      "id": "primes-below-30",
+      "passed": true,
+      "wall_ms": 2653,
+      "output_tokens": 197,
+      "reasoning_tokens": 138
+    },
+    {
+      "id": "count-letter",
+      "passed": true,
+      "wall_ms": 1529,
+      "output_tokens": 110,
+      "reasoning_tokens": 80
+    },
+    {
+      "id": "reverse-word",
+      "passed": false,
+      "wall_ms": 3586,
+      "output_tokens": 262,
+      "reasoning_tokens": 246
+    },
+    {
+      "id": "ordering",
+      "passed": true,
+      "wall_ms": 555,
+      "output_tokens": 35,
+      "reasoning_tokens": 22
+    },
+    {
+      "id": "speed",
+      "passed": true,
+      "wall_ms": 665,
+      "output_tokens": 44,
+      "reasoning_tokens": 30
+    },
+    {
+      "id": "weekday",
+      "passed": true,
+      "wall_ms": 812,
+      "output_tokens": 55,
+      "reasoning_tokens": 42
+    },
+    {
+      "id": "hex",
+      "passed": true,
+      "wall_ms": 1163,
+      "output_tokens": 82,
+      "reasoning_tokens": 58
+    },
+    {
+      "id": "binary",
+      "passed": true,
+      "wall_ms": 2188,
+      "output_tokens": 159,
+      "reasoning_tokens": 144
+    },
+    {
+      "id": "python-set",
+      "passed": true,
+      "wall_ms": 2422,
+      "output_tokens": 178,
+      "reasoning_tokens": 102
+    },
+    {
+      "id": "python-squares",
+      "passed": true,
+      "wall_ms": 2439,
+      "output_tokens": 180,
+      "reasoning_tokens": 108
+    },
+    {
+      "id": "python-split",
+      "passed": true,
+      "wall_ms": 3700,
+      "output_tokens": 276,
+      "reasoning_tokens": 217
+    },
+    {
+      "id": "sort-letters",
+      "passed": false,
+      "wall_ms": 7237,
+      "output_tokens": 545,
+      "reasoning_tokens": 505
+    },
+    {
+      "id": "heads-and-legs",
+      "passed": true,
+      "wall_ms": 2172,
+      "output_tokens": 158,
+      "reasoning_tokens": 144
+    },
+    {
+      "id": "sequence",
+      "passed": true,
+      "wall_ms": 2398,
+      "output_tokens": 171,
+      "reasoning_tokens": 157
+    },
+    {
+      "id": "gcd",
+      "passed": true,
+      "wall_ms": 2473,
+      "output_tokens": 177,
+      "reasoning_tokens": 163
+    },
+    {
+      "id": "bat-and-ball",
+      "passed": true,
+      "wall_ms": 1341,
+      "output_tokens": 95,
+      "reasoning_tokens": 81
+    },
+    {
+      "id": "seconds-in-day",
+      "passed": true,
+      "wall_ms": 2090,
+      "output_tokens": 153,
+      "reasoning_tokens": 138
+    },
+    {
+      "id": "roman",
+      "passed": true,
+      "wall_ms": 1834,
+      "output_tokens": 132,
+      "reasoning_tokens": 74
+    },
+    {
+      "id": "percent",
+      "passed": true,
+      "wall_ms": 2952,
+      "output_tokens": 219,
+      "reasoning_tokens": 143
+    }
+  ]
+}

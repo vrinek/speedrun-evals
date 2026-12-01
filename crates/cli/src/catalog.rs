@@ -17,6 +17,9 @@ pub struct Model {
     pub id: String,
     pub url: String,
     pub sha256: String,
+    /// A llama.cpp built-in chat template, for files whose metadata has none.
+    #[serde(default)]
+    pub chat_template: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -67,6 +70,26 @@ mod tests {
                 "{}",
                 m.id
             );
+        }
+    }
+
+    #[test]
+    fn llama_2_chat_gets_its_own_chat_template() {
+        // Its GGUF has no template, and llama.cpp would fall back to ChatML.
+        let llama2 = models().into_iter().find(|m| m.id == "llama-2-7b-chat-q4_k_m").unwrap();
+        assert_eq!(llama2.chat_template.as_deref(), Some("llama2"));
+    }
+
+    #[test]
+    fn chat_templates_are_built_in_names_not_jinja() {
+        for m in models() {
+            if let Some(name) = &m.chat_template {
+                assert!(
+                    !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || "-.".contains(c)),
+                    "{}: {name}",
+                    m.id
+                );
+            }
         }
     }
 

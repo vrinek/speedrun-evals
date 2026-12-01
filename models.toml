@@ -2,6 +2,8 @@
 # commit, and the download is rejected unless its SHA-256 matches.
 # To add a model: copy an entry, take the commit and SHA-256 from the model's
 # "Files" page on Hugging Face, and open a pull request.
+# If the file's metadata has no tokenizer.chat_template, set chat_template to
+# the name of the llama.cpp built-in template the model was trained with.
 
 [[model]]
 id = "qwen2.5-0.5b-instruct-q4_k_m"
@@ -23,10 +25,14 @@ id = "tinyllama-1.1b-chat-v1.0-q4_k_m"
 url = "https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/resolve/52e7645ba7c309695bec7ac98f4f005b139cf465/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf"
 sha256 = "9fecc3b3cd76bba89d504f29b616eedf7da85b96540e490ca5824d3f7d2776a0"
 
+# This file predates chat templates in GGUF metadata. Without one, llama.cpp
+# formats requests as ChatML, which Llama 2 was not trained on, so name
+# llama.cpp's built-in Llama 2 template.
 [[model]]
 id = "llama-2-7b-chat-q4_k_m"
 url = "https://huggingface.co/TheBloke/Llama-2-7B-Chat-GGUF/resolve/191239b3e26b2882fb562ffccdd1cf0f65402adb/llama-2-7b-chat.Q4_K_M.gguf"
 sha256 = "08a5566d61d7cb6b420c3e4387a39e0078e1f2fe5f055f3a03887385304d4bfa"
+chat_template = "llama2"
 
 [[model]]
 id = "mistral-7b-instruct-v0.2-q4_k_m"

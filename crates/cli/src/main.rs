@@ -40,7 +40,8 @@ enum Cmd {
         /// and writes its own result file.
         #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u32).range(1..))]
         runs: u32,
-        /// The program that runs the model. `gufo` must be on PATH.
+        /// The program that runs the model. The gufo runtimes need an AMD Strix Halo
+        /// GPU and the flake's `with-gufo` package.
         #[arg(long, value_enum, default_value = "llama.cpp")]
         runtime: server::Engine,
     },
@@ -120,7 +121,7 @@ fn benchmark_model(
     for run in 1..=runs {
         eprintln!("Run {run} of {runs}: loading {} ...", model.id);
         // A fresh runtime per run, so no run benefits from another's cached prompts.
-        let mut server = server::Server::start(engine, &path)?;
+        let mut server = server::Server::start(engine, &path, model.chat_template.as_deref())?;
         // One untimed request so one-off start-up costs do not land on the first task.
         server.complete("Hi", 1)?;
 
@@ -131,9 +132,10 @@ fn benchmark_model(
         let tasks = runner::run_suite(&suite, &mut server, |task| {
             let mark = if task.passed { "pass" } else { "FAIL" };
             eprintln!(
-                "  {mark}  {:>7.1}s  {:>6} tok  {}",
+                "  {mark}  {:>7.1}s  {:>6} tok  {:>6} reasoning  {}",
                 task.wall_ms as f64 / 1000.0,
                 task.output_tokens,
+                task.reasoning_tokens.unwrap_or(0),
                 task.id
             );
         })?;
@@ -165,10 +167,11 @@ fn benchmark_model(
             .map_err(|e| format!("{}: {e}", file.display()))?;
 
         eprintln!(
-            "Finished in {:.1}s, score {:.0}%, {} output tokens",
+            "Finished in {:.1}s, score {:.0}%, {} output tokens of which {} reasoning",
             result.wall_ms() as f64 / 1000.0,
             result.score() * 100.0,
-            result.output_tokens()
+            result.output_tokens(),
+            result.reasoning_tokens().unwrap_or(0)
         );
         println!("{}", file.display());
     }

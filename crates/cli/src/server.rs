@@ -1,5 +1,5 @@
 //! Starts a runtime's server for one model and talks to it over the OpenAI API.
-//! llama.cpp's binary comes from the Nix flake, which is what pins its version.
+//! The binaries come from the Nix flake, which is what pins their versions.
 
 use crate::runner::{Completer, Completion};
 use serde_json::{Value, json};
@@ -16,9 +16,12 @@ use std::{
 pub enum Engine {
     #[value(name = "llama.cpp")]
     LlamaCpp,
-    /// ponytail: gufo is not in the flake, so it must be on PATH and its version is
-    /// whatever was built there. Package it in the flake once it builds unpatched.
+    /// Upstream gufo. Pinned by the flake's `with-gufo` package: it is a ROCm build
+    /// for AMD Strix Halo GPUs and does not run anywhere else.
     Gufo,
+    /// The mikealanni fork of gufo, same limits.
+    #[value(name = "gufo-mikealanni")]
+    GufoMikealanni,
 }
 
 impl Engine {
@@ -27,6 +30,7 @@ impl Engine {
         match self {
             Engine::LlamaCpp => "llama.cpp",
             Engine::Gufo => "gufo",
+            Engine::GufoMikealanni => "gufo-mikealanni",
         }
     }
 
@@ -34,14 +38,17 @@ impl Engine {
         match self {
             Engine::LlamaCpp => "llama-server",
             Engine::Gufo => "gufo",
+            Engine::GufoMikealanni => "gufo-mikealanni",
         }
     }
 
     /// Every layer on the GPU, one request at a time, fixed context so runs compare.
-    fn args(self, model: &Path, port: u16) -> Vec<String> {
+    /// `chat_template` names one of llama.cpp's built-in templates, for model files
+    /// that carry none.
+    fn args(self, model: &Path, port: u16, chat_template: Option<&str>) -> Result<Vec<String>, String> {
         let (model, port) = (model.display().to_string(), port.to_string());
         let context = CONTEXT_TOKENS.to_string();
-        let args: Vec<&str> = match self {
+        let mut args: Vec<&str> = match self {
             Engine::LlamaCpp => vec![
                 "--model",
                 &model,
@@ -56,7 +63,7 @@ impl Engine {
                 "--parallel",
                 "1",
             ],
-            Engine::Gufo => vec![
+            Engine::Gufo | Engine::GufoMikealanni => vec![
                 "serve",
                 "--host",
                 "127.0.0.1",
@@ -73,21 +80,33 @@ impl Engine {
                 &context,
             ],
         };
-        args.into_iter().map(String::from).collect()
+        if let Some(name) = chat_template {
+            match self {
+                // Built-in names only work without Jinja; with it the name is
+                // read as the template source itself.
+                Engine::LlamaCpp => args.extend(["--no-jinja", "--chat-template", name]),
+                Engine::Gufo | Engine::GufoMikealanni => {
+                    return Err(format!(
+                        "this model needs the {name} chat template, which gufo cannot be given; use llama.cpp"
+                    ));
+                }
+            }
+        }
+        Ok(args.into_iter().map(String::from).collect())
     }
 
     /// A path that answers 200 once the model is loaded.
     fn ready_path(self) -> &'static str {
         match self {
             Engine::LlamaCpp => "/health",
-            Engine::Gufo => "/v1/models",
+            Engine::Gufo | Engine::GufoMikealanni => "/v1/models",
         }
     }
 
     fn parse_version(self, output: &str) -> Option<String> {
         let prefix = match self {
             Engine::LlamaCpp => "version:",
-            Engine::Gufo => "gufo version",
+            Engine::Gufo | Engine::GufoMikealanni => "gufo version",
         };
         output
             .lines()
@@ -130,7 +149,7 @@ pub struct Server {
 
 impl Server {
     /// Starts the server and waits until the model is loaded.
-    pub fn start(engine: Engine, model: &Path) -> Result<Server, String> {
+    pub fn start(engine: Engine, model: &Path, chat_template: Option<&str>) -> Result<Server, String> {
         let binary = engine.binary();
         // Ask the OS for a free port. Another process could take it before the
         // server binds; the health check below then fails loudly.
@@ -139,7 +158,7 @@ impl Server {
             .map_err(|e| format!("no free port: {e}"))?
             .port();
         let child = Command::new(binary)
-            .args(engine.args(model, port))
+            .args(engine.args(model, port, chat_template)?)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
@@ -195,6 +214,18 @@ impl Completer for Server {
             .map_err(|e| e.to_string())?;
         parse_completion(&response)
     }
+
+    fn count_tokens(&mut self, text: &str) -> Result<u64, String> {
+        let response: Value = self
+            .agent
+            .post(format!("{}/tokenize", self.url))
+            .send_json(tokenize_request(text))
+            .map_err(|e| e.to_string())?
+            .body_mut()
+            .read_json()
+            .map_err(|e| e.to_string())?;
+        parse_token_count(&response)
+    }
 }
 
 /// The name the model is served and requested under.
@@ -210,16 +241,32 @@ fn chat_request(prompt: &str, max_tokens: u32) -> Value {
     })
 }
 
+/// Both runtimes return the reasoning in `reasoning_content`, apart from the answer,
+/// and count it in `completion_tokens`. Only gufo also says how many tokens it was.
 fn parse_completion(response: &Value) -> Result<Completion, String> {
-    let text = response["choices"][0]["message"]["content"].as_str();
+    let message = &response["choices"][0]["message"];
+    let text = message["content"].as_str();
     let output_tokens = response["usage"]["completion_tokens"].as_u64();
     match (text, output_tokens) {
         (Some(text), Some(output_tokens)) => Ok(Completion {
             text: text.to_string(),
             output_tokens,
+            reasoning: message["reasoning_content"].as_str().unwrap_or("").to_string(),
+            reasoning_tokens: response["usage"]["completion_tokens_details"]["reasoning_tokens"].as_u64(),
         }),
         _ => Err(format!("unexpected response from the runtime: {response}")),
     }
+}
+
+fn tokenize_request(text: &str) -> Value {
+    json!({"content": text, "add_special": false, "parse_special": true})
+}
+
+fn parse_token_count(response: &Value) -> Result<u64, String> {
+    response["tokens"]
+        .as_array()
+        .map(|tokens| tokens.len() as u64)
+        .ok_or(format!("unexpected tokenize response from the runtime: {response}"))
 }
 
 /// Raw `--list-devices` output: the GPUs the runtime can use.
@@ -243,6 +290,48 @@ mod tests {
         });
         let completion = parse_completion(&response).unwrap();
         assert_eq!((completion.text.as_str(), completion.output_tokens), ("ANSWER: 4", 5));
+        assert_eq!((completion.reasoning.as_str(), completion.reasoning_tokens), ("", None));
+    }
+
+    #[test]
+    fn reads_the_reasoning_returned_apart_from_the_answer() {
+        // llama.cpp: the thinking in `reasoning_content`, all generated tokens in
+        // `completion_tokens`, and no count of the reasoning part.
+        let llama = json!({
+            "choices": [{"message": {"role": "assistant", "content": "ANSWER: 4", "reasoning_content": "2+2 is 4."}}],
+            "usage": {"prompt_tokens": 20, "completion_tokens": 30},
+        });
+        let completion = parse_completion(&llama).unwrap();
+        assert_eq!(completion.text, "ANSWER: 4");
+        assert_eq!(
+            (completion.reasoning.as_str(), completion.reasoning_tokens),
+            ("2+2 is 4.", None)
+        );
+
+        // gufo also counts the reasoning tokens, the way OpenAI does.
+        let gufo = json!({
+            "choices": [{"message": {"role": "assistant", "content": "ANSWER: 4", "reasoning_content": "2+2 is 4."}}],
+            "usage": {"prompt_tokens": 20, "completion_tokens": 30, "completion_tokens_details": {"reasoning_tokens": 24}},
+        });
+        assert_eq!(parse_completion(&gufo).unwrap().reasoning_tokens, Some(24));
+    }
+
+    #[test]
+    fn counts_tokens_from_a_tokenize_response() {
+        assert_eq!(parse_token_count(&json!({"tokens": [17, 2, 9]})), Ok(3));
+        assert_eq!(parse_token_count(&json!({"tokens": []})), Ok(0));
+        assert!(parse_token_count(&json!({"error": "no"})).unwrap_err().contains("no"));
+    }
+
+    #[test]
+    fn tokenize_requests_count_the_text_as_generated() {
+        let request = tokenize_request("<think>hm");
+        assert_eq!(request["content"], "<think>hm");
+        // No BOS added; special-token text maps to the special token, as it did when generated.
+        assert_eq!(
+            (&request["add_special"], &request["parse_special"]),
+            (&json!(false), &json!(true))
+        );
     }
 
     #[test]
@@ -269,7 +358,7 @@ mod tests {
     #[test]
     fn each_engine_gets_its_own_command_line() {
         let model = Path::new("/m/x.gguf");
-        let llama: Vec<_> = Engine::LlamaCpp.args(model, 4000);
+        let llama: Vec<_> = Engine::LlamaCpp.args(model, 4000, None).unwrap();
         assert_eq!(Engine::LlamaCpp.binary(), "llama-server");
         assert!(
             llama
@@ -278,9 +367,50 @@ mod tests {
         );
         assert_eq!(Engine::Gufo.binary(), "gufo");
         assert_eq!(
-            Engine::Gufo.args(model, 4000).join(" "),
+            Engine::Gufo.args(model, 4000, None).unwrap().join(" "),
             "serve --host 127.0.0.1 --port 4000 --sessions 1 llm -m /m/x.gguf --served-model-name speedrun -c 8192"
         );
+    }
+
+    #[test]
+    fn the_gufo_fork_differs_from_gufo_only_in_name_and_binary() {
+        use clap::ValueEnum;
+        let (gufo, fork) = (Engine::Gufo, Engine::GufoMikealanni);
+        // The name recorded in results is exactly the `--runtime` value.
+        assert_eq!(fork.name(), "gufo-mikealanni");
+        assert_eq!(fork.to_possible_value().unwrap().get_name(), fork.name());
+        assert_eq!(fork.binary(), "gufo-mikealanni");
+        let model = Path::new("/models/m.gguf");
+        assert_eq!(fork.args(model, 4000, None), gufo.args(model, 4000, None));
+        assert_eq!(fork.ready_path(), gufo.ready_path());
+        assert_eq!(
+            fork.parse_version("gufo version 1.2 (abc)").as_deref(),
+            Some("1.2 (abc)")
+        );
+    }
+
+    #[test]
+    fn llama_cpp_uses_the_named_built_in_chat_template() {
+        let model = Path::new("/m/x.gguf");
+        // With Jinja on, llama.cpp would read the name as template source.
+        let args = Engine::LlamaCpp.args(model, 4000, Some("llama2")).unwrap();
+        assert!(
+            args.join(" ").ends_with("--no-jinja --chat-template llama2"),
+            "{args:?}"
+        );
+        let args = Engine::LlamaCpp.args(model, 4000, None).unwrap();
+        assert!(
+            !args.iter().any(|a| a.contains("jinja") || a.contains("template")),
+            "{args:?}"
+        );
+    }
+
+    #[test]
+    fn gufo_refuses_a_chat_template_it_cannot_be_given() {
+        for engine in [Engine::Gufo, Engine::GufoMikealanni] {
+            let err = engine.args(Path::new("/m/x.gguf"), 4000, Some("llama2")).unwrap_err();
+            assert!(err.contains("llama2"), "{err}");
+        }
     }
 
     #[test]

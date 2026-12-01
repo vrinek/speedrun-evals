@@ -1,5 +1,6 @@
-//! The leaderboard chart: score against wall-clock time, one dot per model.
-//! Rendered as static SVG; colours come from CSS variables in the page.
+//! The leaderboard chart: score against wall-clock time, one dot per run, its
+//! shape set by the run's runtime and version. Rendered as static SVG with an
+//! HTML key; colours come from CSS variables in the page.
 
 use crate::board::Entry;
 use crate::html::escape;
@@ -14,6 +15,10 @@ const BOTTOM: f64 = 48.0;
 /// hover tooltip and the table name the dots. Each model is labelled once, on its
 /// best run; its other runs are told apart by hovering.
 const MAX_LABELLED: usize = 8;
+/// ponytail: one marker shape per runtime and version, in name order. Past this many
+/// on one chart the shapes repeat, and only the key, the tooltip and the table tell
+/// those runtimes apart. A colour per runtime is the upgrade path.
+const SHAPES: usize = 4;
 
 pub fn chart(entries: &[Entry]) -> String {
     let plot_w = WIDTH - LEFT - RIGHT;
@@ -65,14 +70,20 @@ pub fn chart(entries: &[Entry]) -> String {
     let mut models: Vec<&str> = entries.iter().map(|e| e.model.as_str()).collect();
     models.sort();
     models.dedup();
+    let mut runtimes: Vec<&str> = entries.iter().map(|e| e.runtime.as_str()).collect();
+    runtimes.sort();
+    runtimes.dedup();
     let mut labelled: Vec<&str> = Vec::new();
     for entry in entries {
         let (cx, cy) = (x(entry.wall_ms as f64 / unit_ms), y(entry.score));
         let name = escape(&entry.model);
+        let shape = runtimes.binary_search(&entry.runtime.as_str()).unwrap();
         svg += &format!(
-            r#"<g class="point"><title>{name}: {:.0}% in {}</title><circle class="dot" cx="{cx}" cy="{cy}" r="5"/><circle class="hit" cx="{cx}" cy="{cy}" r="14"/>"#,
+            r#"<g class="point"><title>{name}: {:.0}% in {} on {}</title>{}<circle class="hit" cx="{cx}" cy="{cy}" r="14"/>"#,
             entry.score * 100.0,
-            duration(entry.wall_ms)
+            duration(entry.wall_ms),
+            escape(&entry.runtime),
+            marker(shape, cx, cy)
         );
         // Entries are best first, so a model's first dot is its best run.
         if models.len() <= MAX_LABELLED && !labelled.contains(&entry.model.as_str()) {
@@ -91,7 +102,47 @@ pub fn chart(entries: &[Entry]) -> String {
         }
         svg += "</g>";
     }
-    svg + "</svg>"
+    svg += "</svg>";
+    if runtimes.len() > 1 {
+        svg += "\n<ul class=\"key\">";
+        for (shape, runtime) in runtimes.iter().enumerate() {
+            svg += &format!(
+                r#"<li><svg viewBox="-7 -7 14 14" aria-hidden="true">{}</svg> {}</li>"#,
+                marker(shape, 0.0, 0.0),
+                escape(runtime)
+            );
+        }
+        svg += "</ul>";
+    }
+    svg
+}
+
+/// A dot centred on (`cx`, `cy`): a circle, square, triangle or diamond, all of
+/// about the same visual weight.
+fn marker(shape: usize, cx: f64, cy: f64) -> String {
+    match shape % SHAPES {
+        0 => format!(r#"<circle class="dot" cx="{cx}" cy="{cy}" r="5"/>"#),
+        1 => format!(
+            r#"<rect class="dot" x="{}" y="{}" width="9" height="9"/>"#,
+            cx - 4.5,
+            cy - 4.5
+        ),
+        2 => format!(
+            r#"<path class="dot" d="M{cx} {}L{} {}L{} {}Z"/>"#,
+            cy - 6.0,
+            cx + 5.5,
+            cy + 4.0,
+            cx - 5.5,
+            cy + 4.0
+        ),
+        _ => format!(
+            r#"<path class="dot" d="M{cx} {}L{} {cy}L{cx} {}L{} {cy}Z"/>"#,
+            cy - 6.0,
+            cx + 6.0,
+            cy + 6.0,
+            cx - 6.0
+        ),
+    }
 }
 
 /// A round tick step and axis end that cover `max` in about five ticks.
@@ -130,7 +181,9 @@ mod tests {
             score,
             wall_ms,
             output_tokens: 1,
+            reasoning_tokens: None,
             started_at_unix: 0,
+            runtime: "llama.cpp 1".into(),
         }
     }
 
@@ -156,7 +209,52 @@ mod tests {
         assert_eq!(svg.matches("<circle class=\"dot\"").count(), 2);
         assert!(svg.contains(">alpha</text>") && svg.contains(">beta</text>"));
         // Hover tooltip carries the exact values.
-        assert!(svg.contains("<title>alpha: 90% in 60.0 s</title>"), "{svg}");
+        assert!(
+            svg.contains("<title>alpha: 90% in 60.0 s on llama.cpp 1</title>"),
+            "{svg}"
+        );
+    }
+
+    #[test]
+    fn each_runtime_gets_its_own_marker_and_a_key_entry() {
+        let on = |runtime: &str, wall_ms| Entry {
+            runtime: runtime.into(),
+            ..entry("alpha", 0.9, wall_ms)
+        };
+        let svg = chart(&[
+            on("llama.cpp 2", 55_000),
+            on("llama.cpp 1", 109_000),
+            on("llama.cpp 1", 110_000),
+        ]);
+        let (plot, key) = svg.split_at(svg.find("<ul class=\"key\">").expect("a key"));
+        assert_eq!(plot.matches("<circle class=\"dot\"").count(), 2, "{svg}");
+        assert_eq!(plot.matches("<rect class=\"dot\"").count(), 1, "{svg}");
+        // The model is still labelled once; the shape tells its runtimes apart.
+        assert_eq!(plot.matches(">alpha</text>").count(), 1);
+        let first = key.find("llama.cpp 1</li>").unwrap();
+        let second = key.find("llama.cpp 2</li>").unwrap();
+        assert!(first < second);
+        assert!(key[..first].contains("<circle class=\"dot\""));
+        assert!(key[first..second].contains("<rect class=\"dot\""));
+    }
+
+    #[test]
+    fn one_runtime_needs_no_key() {
+        let svg = chart(&[entry("alpha", 0.9, 60_000), entry("beta", 0.5, 30_000)]);
+        assert!(!svg.contains("class=\"key\""));
+    }
+
+    #[test]
+    fn markers_repeat_past_the_last_shape_but_every_runtime_is_in_the_key() {
+        let many: Vec<_> = (0..SHAPES + 1)
+            .map(|i| Entry {
+                runtime: format!("rt{i}"),
+                ..entry("m", 0.5, 1000 * (i as u64 + 1))
+            })
+            .collect();
+        let svg = chart(&many);
+        assert_eq!(svg.matches("<li>").count(), many.len());
+        assert_eq!(svg.matches("<title>").count(), many.len());
     }
 
     #[test]
@@ -208,5 +306,18 @@ mod tests {
     fn model_names_are_escaped() {
         let svg = chart(&[entry("<script>", 0.5, 1000)]);
         assert!(!svg.contains("<script>") && svg.contains("&lt;script&gt;"));
+    }
+
+    #[test]
+    fn runtimes_are_escaped() {
+        let svg = chart(&[
+            entry("m", 0.5, 1000),
+            Entry {
+                runtime: "<script>".into(),
+                ..entry("m", 0.5, 2000)
+            },
+        ]);
+        assert!(!svg.contains("<script>"), "{svg}");
+        assert_eq!(svg.matches("&lt;script&gt;").count(), 2, "tooltip and key: {svg}");
     }
 }
