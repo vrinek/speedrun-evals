@@ -135,7 +135,7 @@ fn benchmark_model(
                 "  {mark}  {:>7.1}s  {:>6} tok  {:>6} reasoning  {}",
                 task.wall_ms as f64 / 1000.0,
                 task.output_tokens,
-                task.reasoning_tokens.unwrap_or(0),
+                uncounted_as_question_mark(task.reasoning_tokens),
                 task.id
             );
         })?;
@@ -171,11 +171,16 @@ fn benchmark_model(
             result.wall_ms() as f64 / 1000.0,
             result.score() * 100.0,
             result.output_tokens(),
-            result.reasoning_tokens().unwrap_or(0)
+            uncounted_as_question_mark(result.reasoning_tokens())
         );
         println!("{}", file.display());
     }
     Ok(())
+}
+
+/// Reasoning the runtime could not count prints as `?`, not as none.
+fn uncounted_as_question_mark(tokens: Option<u64>) -> String {
+    tokens.map_or("?".into(), |n| n.to_string())
 }
 
 fn cache_dir() -> Result<PathBuf, String> {

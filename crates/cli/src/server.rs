@@ -211,16 +211,20 @@ impl Completer for Server {
         parse_completion(&response)
     }
 
-    fn count_tokens(&mut self, text: &str) -> Result<u64, String> {
-        let response: Value = self
+    fn count_tokens(&mut self, text: &str) -> Result<Option<u64>, String> {
+        let sent = self
             .agent
             .post(format!("{}/tokenize", self.url))
-            .send_json(tokenize_request(text))
-            .map_err(|e| e.to_string())?
-            .body_mut()
-            .read_json()
-            .map_err(|e| e.to_string())?;
-        parse_token_count(&response)
+            .send_json(tokenize_request(text));
+        let response: Value = match sent {
+            Err(e) if cannot_tokenize(&e) => return Ok(None),
+            sent => sent
+                .map_err(|e| e.to_string())?
+                .body_mut()
+                .read_json()
+                .map_err(|e| e.to_string())?,
+        };
+        parse_token_count(&response).map(Some)
     }
 }
 
@@ -252,6 +256,12 @@ fn parse_completion(response: &Value) -> Result<Completion, String> {
         }),
         _ => Err(format!("unexpected response from the runtime: {response}")),
     }
+}
+
+/// A runtime without llama.cpp's `/tokenize` endpoint (the gufo fork, for one)
+/// answers 404. That is not a failed run: the reasoning just stays uncounted.
+fn cannot_tokenize(error: &ureq::Error) -> bool {
+    matches!(error, ureq::Error::StatusCode(404))
 }
 
 fn tokenize_request(text: &str) -> Value {
@@ -310,6 +320,13 @@ mod tests {
             "usage": {"prompt_tokens": 20, "completion_tokens": 30, "completion_tokens_details": {"reasoning_tokens": 24}},
         });
         assert_eq!(parse_completion(&gufo).unwrap().reasoning_tokens, Some(24));
+    }
+
+    #[test]
+    fn a_runtime_without_a_tokenize_endpoint_cannot_count() {
+        assert!(cannot_tokenize(&ureq::Error::StatusCode(404)));
+        assert!(!cannot_tokenize(&ureq::Error::StatusCode(500)));
+        assert!(!cannot_tokenize(&ureq::Error::ConnectionFailed));
     }
 
     #[test]
