@@ -7,6 +7,7 @@ instructions = """
 You may reason first. Then finish your reply with a final line of exactly this form:
 ANSWER: <your answer>"""
 max_tokens = 4096
+context_tokens = 8192
 
 [[task]]
 id = "multiply"

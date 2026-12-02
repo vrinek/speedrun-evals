@@ -108,6 +108,12 @@ mod tests {
     }
 
     #[test]
+    fn quick_keeps_the_context_its_published_results_were_measured_with() {
+        let quick = suites().into_iter().find(|s| s.name == "quick").unwrap();
+        assert_eq!(quick.context_tokens, 8192);
+    }
+
+    #[test]
     fn every_prompt_leaves_room_for_the_whole_answer() {
         // A prompt that does not fit fails the request and aborts the run; one that
         // leaves less than max_tokens cuts answers short. Two bytes per token is a
@@ -117,7 +123,7 @@ mod tests {
             for task in &suite.tasks {
                 let prompt_tokens = (task.prompt.len() + suite.instructions.len()) / 2 + 100;
                 assert!(
-                    prompt_tokens + suite.max_tokens as usize <= crate::server::CONTEXT_TOKENS,
+                    prompt_tokens + suite.max_tokens as usize <= suite.context_tokens as usize,
                     "{} {}: about {prompt_tokens} prompt tokens",
                     suite.name,
                     task.id

@@ -92,6 +92,8 @@ fn the_suite_is_hard_v1_and_every_task_is_checked() {
     assert_eq!((suite.name.as_str(), suite.version), ("hard", 1));
     // Reasoning models were cut off at 4096 on the long tasks in a trial run.
     assert_eq!(suite.max_tokens, 8192);
+    // Room for the longest prompt next to a full-length answer.
+    assert_eq!(suite.context_tokens, 16384);
     let ids: Vec<_> = suite.tasks.iter().map(|t| t.id.as_str()).collect();
     assert_eq!(ids, CHECKED);
 }

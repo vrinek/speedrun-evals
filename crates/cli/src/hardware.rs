@@ -71,7 +71,7 @@ pub fn gpu_shortfall(devices: &str, model_bytes: u64) -> Option<String> {
     }
     let free: f64 = gpus.iter().map(|(_, _, free)| free).sum();
     // ponytail: weights plus a fifth, plus 1 GiB for context and scratch buffers.
-    // A rule of thumb for the fixed 16384-token context; measure if it misjudges.
+    // A rule of thumb for contexts up to 16384 tokens; measure if it misjudges.
     let needed = (model_bytes as f64 / (1 << 20) as f64 * 1.2 + 1024.0).round();
     (free < needed).then(|| {
         format!(
