@@ -42,11 +42,19 @@ impl Engine {
         }
     }
 
-    /// Every layer on the GPU, one request at a time, fixed context so runs compare.
+    /// Every layer on the GPU, one request at a time, and the suite's own context
+    /// window so that runs of one suite compare.
     /// `chat_template` names one of llama.cpp's built-in templates, for model files
     /// that carry none.
-    fn args(self, model: &Path, port: u16, chat_template: Option<&str>) -> Result<Vec<String>, String> {
+    fn args(
+        self,
+        model: &Path,
+        port: u16,
+        context_tokens: u32,
+        chat_template: Option<&str>,
+    ) -> Result<Vec<String>, String> {
         let (model, port) = (model.display().to_string(), port.to_string());
+        let context = context_tokens.to_string();
         let mut args: Vec<&str> = match self {
             Engine::LlamaCpp => vec![
                 "--model",
@@ -58,7 +66,7 @@ impl Engine {
                 "--gpu-layers",
                 "999",
                 "--ctx-size",
-                "8192",
+                &context,
                 "--parallel",
                 "1",
             ],
@@ -76,7 +84,7 @@ impl Engine {
                 "--served-model-name",
                 MODEL_NAME,
                 "-c",
-                "8192",
+                &context,
             ],
         };
         if let Some(name) = chat_template {
@@ -145,7 +153,12 @@ pub struct Server {
 
 impl Server {
     /// Starts the server and waits until the model is loaded.
-    pub fn start(engine: Engine, model: &Path, chat_template: Option<&str>) -> Result<Server, String> {
+    pub fn start(
+        engine: Engine,
+        model: &Path,
+        context_tokens: u32,
+        chat_template: Option<&str>,
+    ) -> Result<Server, String> {
         let binary = engine.binary();
         // Ask the OS for a free port. Another process could take it before the
         // server binds; the health check below then fails loudly.
@@ -154,7 +167,7 @@ impl Server {
             .map_err(|e| format!("no free port: {e}"))?
             .port();
         let child = Command::new(binary)
-            .args(engine.args(model, port, chat_template)?)
+            .args(engine.args(model, port, context_tokens, chat_template)?)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
@@ -354,7 +367,7 @@ mod tests {
     #[test]
     fn each_engine_gets_its_own_command_line() {
         let model = Path::new("/m/x.gguf");
-        let llama: Vec<_> = Engine::LlamaCpp.args(model, 4000, None).unwrap();
+        let llama: Vec<_> = Engine::LlamaCpp.args(model, 4000, 8192, None).unwrap();
         assert_eq!(Engine::LlamaCpp.binary(), "llama-server");
         assert!(
             llama
@@ -363,8 +376,8 @@ mod tests {
         );
         assert_eq!(Engine::Gufo.binary(), "gufo");
         assert_eq!(
-            Engine::Gufo.args(model, 4000, None).unwrap().join(" "),
-            "serve --host 127.0.0.1 --port 4000 --sessions 1 llm -m /m/x.gguf --served-model-name speedrun -c 8192"
+            Engine::Gufo.args(model, 4000, 16384, None).unwrap().join(" "),
+            "serve --host 127.0.0.1 --port 4000 --sessions 1 llm -m /m/x.gguf --served-model-name speedrun -c 16384"
         );
     }
 
@@ -377,7 +390,7 @@ mod tests {
         assert_eq!(fork.to_possible_value().unwrap().get_name(), fork.name());
         assert_eq!(fork.binary(), "gufo-mikealanni");
         let model = Path::new("/models/m.gguf");
-        assert_eq!(fork.args(model, 4000, None), gufo.args(model, 4000, None));
+        assert_eq!(fork.args(model, 4000, 8192, None), gufo.args(model, 4000, 8192, None));
         assert_eq!(fork.ready_path(), gufo.ready_path());
         assert_eq!(
             fork.parse_version("gufo version 1.2 (abc)").as_deref(),
@@ -389,12 +402,12 @@ mod tests {
     fn llama_cpp_uses_the_named_built_in_chat_template() {
         let model = Path::new("/m/x.gguf");
         // With Jinja on, llama.cpp would read the name as template source.
-        let args = Engine::LlamaCpp.args(model, 4000, Some("llama2")).unwrap();
+        let args = Engine::LlamaCpp.args(model, 4000, 8192, Some("llama2")).unwrap();
         assert!(
             args.join(" ").ends_with("--no-jinja --chat-template llama2"),
             "{args:?}"
         );
-        let args = Engine::LlamaCpp.args(model, 4000, None).unwrap();
+        let args = Engine::LlamaCpp.args(model, 4000, 8192, None).unwrap();
         assert!(
             !args.iter().any(|a| a.contains("jinja") || a.contains("template")),
             "{args:?}"
@@ -404,7 +417,9 @@ mod tests {
     #[test]
     fn gufo_refuses_a_chat_template_it_cannot_be_given() {
         for engine in [Engine::Gufo, Engine::GufoMikealanni] {
-            let err = engine.args(Path::new("/m/x.gguf"), 4000, Some("llama2")).unwrap_err();
+            let err = engine
+                .args(Path::new("/m/x.gguf"), 4000, 8192, Some("llama2"))
+                .unwrap_err();
             assert!(err.contains("llama2"), "{err}");
         }
     }

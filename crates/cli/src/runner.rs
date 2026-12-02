@@ -150,7 +150,7 @@ mod tests {
 
     fn suite() -> Suite {
         Suite::parse(
-            "name='s'\nversion=1\ninstructions='sys'\nmax_tokens=99\n\
+            "name='s'\nversion=1\ninstructions='sys'\nmax_tokens=99\ncontext_tokens=999\n\
              [[task]]\nid='a'\nprompt='p'\nanswer='1'\n[[task]]\nid='b'\nprompt='q'\nanswer='2'\n",
         )
         .unwrap()
