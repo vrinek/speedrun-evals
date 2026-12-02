@@ -90,6 +90,8 @@ fn permutations() -> Vec<[usize; 5]> {
 fn the_suite_is_hard_v1_and_every_task_is_checked() {
     let suite = Suite::parse(SUITE).unwrap();
     assert_eq!((suite.name.as_str(), suite.version), ("hard", 1));
+    // Reasoning models were cut off at 4096 on the long tasks in a trial run.
+    assert_eq!(suite.max_tokens, 8192);
     let ids: Vec<_> = suite.tasks.iter().map(|t| t.id.as_str()).collect();
     assert_eq!(ids, CHECKED);
 }

@@ -133,7 +133,8 @@ impl Engine {
 }
 
 /// Prompt plus answer, in tokens. Fixed so that runs on every machine compare.
-pub const CONTEXT_TOKENS: usize = 8192;
+/// 16384 since the hard suite: its 8192-token answers need room for the prompt too.
+pub const CONTEXT_TOKENS: usize = 16384;
 
 /// llama.cpp lists the GPUs and their free memory whichever engine runs the model.
 const SERVER: &str = "llama-server";
