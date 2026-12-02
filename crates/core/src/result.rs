@@ -59,8 +59,8 @@ pub struct TaskResult {
     pub wall_ms: u64,
     pub output_tokens: u64,
     /// How many of `output_tokens` were reasoning: the thinking the runtime returns
-    /// apart from the answer. Every task has it from schema version 2; before that
-    /// it was not recorded.
+    /// apart from the answer. Recorded from schema version 2; absent before that,
+    /// and when the runtime returned reasoning it could not count.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_tokens: Option<u64>,
 }
@@ -79,15 +79,11 @@ impl RunResult {
             }
             SCHEMA_VERSION => {
                 for task in &run.tasks {
-                    match task.reasoning_tokens {
-                        None => return Err(format!("task {}: no reasoning_tokens", task.id)),
-                        Some(r) if r > task.output_tokens => {
-                            return Err(format!(
-                                "task {}: reasoning_tokens {r} is more than output_tokens {}",
-                                task.id, task.output_tokens
-                            ));
-                        }
-                        Some(_) => {}
+                    if let Some(r) = task.reasoning_tokens.filter(|r| *r > task.output_tokens) {
+                        return Err(format!(
+                            "task {}: reasoning_tokens {r} is more than output_tokens {}",
+                            task.id, task.output_tokens
+                        ));
                     }
                 }
             }
@@ -114,8 +110,8 @@ impl RunResult {
         self.tasks.iter().map(|t| t.output_tokens).sum()
     }
 
-    /// The part of `output_tokens` that was reasoning, or `None` for a file
-    /// from before reasoning was recorded.
+    /// The part of `output_tokens` that was reasoning, or `None` when any task
+    /// does not say: an older file, or a runtime that could not count it.
     pub fn reasoning_tokens(&self) -> Option<u64> {
         self.tasks.iter().map(|t| t.reasoning_tokens).sum()
     }
@@ -263,11 +259,13 @@ mod tests {
     }
 
     #[test]
-    fn current_files_record_reasoning_for_every_task() {
+    fn a_task_may_leave_its_reasoning_uncounted() {
+        // Some runtimes return reasoning without a count and cannot tokenize it.
         let mut run = sample();
         run.tasks[2].reasoning_tokens = None;
-        let err = RunResult::from_json(&serde_json::to_string(&run).unwrap()).unwrap_err();
-        assert!(err.contains("reasoning_tokens") && err.contains("task c"), "{err}");
+        let run = RunResult::from_json(&serde_json::to_string(&run).unwrap()).unwrap();
+        assert_eq!(run.tasks[2].reasoning_tokens, None);
+        assert_eq!(run.reasoning_tokens(), None);
     }
 
     #[test]
