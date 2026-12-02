@@ -364,12 +364,12 @@ mod tests {
         assert!(
             llama
                 .join(" ")
-                .contains("--model /m/x.gguf --host 127.0.0.1 --port 4000 --gpu-layers 999 --ctx-size 8192")
+                .contains("--model /m/x.gguf --host 127.0.0.1 --port 4000 --gpu-layers 999 --ctx-size 16384")
         );
         assert_eq!(Engine::Gufo.binary(), "gufo");
         assert_eq!(
             Engine::Gufo.args(model, 4000, None).unwrap().join(" "),
-            "serve --host 127.0.0.1 --port 4000 --sessions 1 llm -m /m/x.gguf --served-model-name speedrun -c 8192"
+            "serve --host 127.0.0.1 --port 4000 --sessions 1 llm -m /m/x.gguf --served-model-name speedrun -c 16384"
         );
     }
 
