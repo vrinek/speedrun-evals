@@ -18,8 +18,9 @@ pub struct Completion {
 /// Anything that can answer a prompt: the real inference server, or a fake in tests.
 pub trait Completer {
     fn complete(&mut self, prompt: &str, max_tokens: u32) -> Result<Completion, String>;
-    /// How many tokens `text` is in the model's own tokenizer.
-    fn count_tokens(&mut self, text: &str) -> Result<u64, String>;
+    /// How many tokens `text` is in the model's own tokenizer, or `None` when the
+    /// runtime has no way to say.
+    fn count_tokens(&mut self, text: &str) -> Result<Option<u64>, String>;
 }
 
 /// Runs every task in order. A failed request aborts the run: a broken server
@@ -38,8 +39,8 @@ pub fn run_suite(
         let wall_ms = start.elapsed().as_millis() as u64;
         // Counted after the clock stops: the extra request is not the model's time.
         let reasoning_tokens = match completion.reasoning_tokens {
-            Some(n) => n,
-            None if completion.reasoning.is_empty() => 0,
+            Some(n) => Some(n),
+            None if completion.reasoning.is_empty() => Some(0),
             None => model
                 .count_tokens(&completion.reasoning)
                 .map_err(|e| format!("task {}: counting reasoning tokens: {e}", task.id))?,
@@ -51,7 +52,8 @@ pub fn run_suite(
             output_tokens: completion.output_tokens,
             // Tokenizing the returned text again can come out a token off what the
             // model generated; the reasoning is never more than the whole output.
-            reasoning_tokens: Some(reasoning_tokens.min(completion.output_tokens)),
+            // `None`: there was reasoning, but the runtime could not count it.
+            reasoning_tokens: reasoning_tokens.map(|n| n.min(completion.output_tokens)),
         };
         on_task(&result);
         results.push(result);
@@ -80,7 +82,7 @@ mod tests {
             })
         }
 
-        fn count_tokens(&mut self, _: &str) -> Result<u64, String> {
+        fn count_tokens(&mut self, _: &str) -> Result<Option<u64>, String> {
             panic!("there is no reasoning to count")
         }
     }
@@ -103,10 +105,10 @@ mod tests {
             })
         }
 
-        fn count_tokens(&mut self, text: &str) -> Result<u64, String> {
+        fn count_tokens(&mut self, text: &str) -> Result<Option<u64>, String> {
             self.counted += 1;
             sleep(Duration::from_millis(50));
-            Ok(text.split_whitespace().count() as u64)
+            Ok(Some(text.split_whitespace().count() as u64))
         }
     }
 
@@ -146,6 +148,34 @@ mod tests {
         let mut model = reasoner("one two three four five six", None);
         let results = run_suite(&suite(), &mut model, |_| {}).unwrap();
         assert!(results.iter().all(|r| r.reasoning_tokens == Some(5)));
+    }
+
+    /// A runtime that reasons but has no way to count tokens.
+    struct NoTokenizer;
+
+    impl Completer for NoTokenizer {
+        fn complete(&mut self, _: &str, _: u32) -> Result<Completion, String> {
+            Ok(Completion {
+                text: "ANSWER: 1".into(),
+                output_tokens: 5,
+                reasoning: "two plus two".into(),
+                reasoning_tokens: None,
+            })
+        }
+
+        fn count_tokens(&mut self, _: &str) -> Result<Option<u64>, String> {
+            Ok(None)
+        }
+    }
+
+    #[test]
+    fn reasoning_stays_uncounted_when_the_runtime_cannot_count_it() {
+        let results = run_suite(&suite(), &mut NoTokenizer, |_| {}).unwrap();
+        assert!(
+            results
+                .iter()
+                .all(|r| r.reasoning_tokens.is_none() && r.output_tokens == 5)
+        );
     }
 
     fn suite() -> Suite {
