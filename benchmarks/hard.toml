@@ -1,0 +1,597 @@
+# Hard: tasks that need many careful steps, for models that pass `quick`.
+# Every answer is recomputed from its prompt by crates/cli/tests/hard_suite.rs;
+# a new task needs a check there too. Skills covered, in order: multi-step
+# arithmetic, logic and search, code reading (Python, Rust, JavaScript, C and
+# Go), exact instruction following, and reading long inputs.
+name = "hard"
+version = 1
+instructions = """
+You may reason first. Then finish your reply with a final line of exactly this form:
+ANSWER: <your answer>"""
+max_tokens = 8192
+context_tokens = 16384
+
+[[task]]
+id = "long-multiply"
+prompt = "What is 738469 multiplied by 52817? Answer with digits only, no separators."
+answer = "39003717173"
+
+[[task]]
+id = "power-mod"
+prompt = "What is the remainder when 3 to the power of 200 is divided by 1001?"
+answer = "100"
+
+[[task]]
+id = "digit-sum"
+prompt = "How many whole numbers from 1 to 10000 inclusive have digits that add up to exactly 20?"
+answer = "633"
+
+[[task]]
+id = "coin-ways"
+prompt = "In how many different ways can you make exactly 150 cents from coins of 5, 10, 20 and 50 cents? You may use any number of each coin, including none, and the order of the coins does not matter."
+answer = "121"
+
+[[task]]
+id = "days-between"
+prompt = "How many days after 14 March 2023 is 9 November 2026? Answer with the number only."
+answer = "1336"
+
+[[task]]
+id = "knights"
+prompt = '''
+On an island every inhabitant is either a knight, who always tells the truth, or a knave, who always lies. You meet six inhabitants: Ada, Ben, Cy, Dee, Eve and Fay. They say:
+
+Ada: "Ben and Fay are of different types."
+Ben: "Exactly three of us six are knaves."
+Cy: "Ada is a knave, or Eve is a knight, or both."
+Dee: "Cy and I are of different types."
+Eve: "Ada and Fay are both knights, or Ben is a knave, or both."
+Fay: "Dee is a knave."
+
+Which of the six are knights? Give their names in alphabetical order, separated by commas with no spaces.'''
+answer = "Ada,Ben,Dee"
+
+[[task]]
+id = "houses"
+prompt = '''
+Five houses stand in a row, numbered 1 to 5 from left to right. In each house lives one person with one pet and one favourite drink, and no two people share a pet or a drink. The people are Iris, Jon, Kai, Lena and Moe. The pets are a cat, a dog, a fish, a hare and an owl. The drinks are coffee, juice, milk, tea and water.
+
+The milk drinker lives in house 3.
+Kai drinks coffee.
+The cat owner drinks tea.
+The juice drinker lives immediately to the right of the owl owner.
+Jon does not live in house 1 or house 5.
+The hare owner lives somewhere to the right of Moe.
+Lena drinks water.
+The dog owner lives next to the coffee drinker.
+The tea drinker lives somewhere to the right of the juice drinker.
+Iris owns the dog.
+Jon lives next to Lena.
+
+Who lives in each house? Give the five names in order from house 1 to house 5, separated by commas with no spaces.'''
+answer = "Kai,Iris,Moe,Jon,Lena"
+
+[[task]]
+id = "jugs"
+prompt = "You have an empty 7-litre jug, an empty 11-litre jug and a tap. One step is one of these: fill a jug to the top from the tap, empty a jug completely onto the ground, or pour from one jug into the other until the first is empty or the second is full. The jugs have no markings. What is the smallest number of steps after which one of the jugs holds exactly 6 litres?"
+answer = "10"
+
+[[task]]
+id = "roads"
+prompt = '''
+A town has nine squares, A, B, C, D, E, F, G, H and J, joined by the roads below. A two-way road can be driven in both directions; a one-way road can only be driven from the first square named to the second. Each road gives the minutes it takes to drive.
+
+Two-way road between B and J: 11 minutes
+Two-way road between G and H: 14 minutes
+Two-way road between B and C: 4 minutes
+One-way road from C to A: 11 minutes
+Two-way road between E and G: 10 minutes
+One-way road from A to G: 17 minutes
+Two-way road between F and J: 5 minutes
+One-way road from E to H: 16 minutes
+One-way road from H to C: 9 minutes
+Two-way road between F and G: 5 minutes
+Two-way road between C and G: 8 minutes
+Two-way road between B and G: 19 minutes
+One-way road from J to E: 18 minutes
+Two-way road between G and J: 19 minutes
+Two-way road between C and F: 7 minutes
+One-way road from J to A: 3 minutes
+Two-way road between B and D: 18 minutes
+Two-way road between F and H: 3 minutes
+Two-way road between D and E: 5 minutes
+Two-way road between D and J: 5 minutes
+
+What is the shortest possible driving time from A to D, in minutes? Answer with the number only.'''
+answer = "32"
+
+[[task]]
+id = "python-default"
+prompt = '''
+What does this Python program print?
+
+def push(item, bucket=[]):
+    bucket.append(item)
+    return len(bucket) * item
+
+total = push(3) + push(4) + push(5, []) + push(6)
+print(total)'''
+answer = "34"
+
+[[task]]
+id = "python-loop"
+prompt = '''
+What does this Python program print?
+
+x = 7
+for i in range(1, 13):
+    if x % 3 == 0:
+        x = x // 3 + i
+    elif x % 2 == 0:
+        x = x // 2 + 3 * i
+    else:
+        x = 2 * x - i
+print(x)'''
+answer = "110"
+
+[[task]]
+id = "python-slices"
+prompt = '''
+What does this Python program print?
+
+s = "benchmarking"
+t = s[::-1][2:9:2] + s[-4:] + s[1:6:3]
+print(t.upper())'''
+answer = "IRMCKINGEH"
+
+[[task]]
+id = "python-calls"
+prompt = '''
+What does this Python program print? Give its output exactly as printed.
+
+calls = 0
+
+def f(n):
+    global calls
+    calls += 1
+    if n < 3:
+        return n
+    return f(n - 1) + f(n - 3)
+
+print(f(12), calls)'''
+answer = "69 119"
+
+[[task]]
+id = "python-floor"
+prompt = '''
+What does this Python 3 program print?
+
+vals = [-7 // 2, -7 % 3, 7 // -2, 7 % -3, round(2.5), round(3.5), int(-2.7)]
+print(sum(vals))'''
+answer = "-4"
+
+[[task]]
+id = "rust-shadow"
+prompt = '''
+What does this Rust program print?
+
+fn main() {
+    let x = 5;
+    let x = {
+        let x = x * 2;
+        x + 1
+    };
+    let mut v = vec![x; 3];
+    for (i, e) in v.iter_mut().enumerate() {
+        *e += i as i32 * x;
+    }
+    v.retain(|e| e % 2 == 1);
+    println!("{}", v.iter().sum::<i32>());
+}'''
+answer = "44"
+
+[[task]]
+id = "rust-wrap"
+prompt = '''
+What does this Rust program print?
+
+fn main() {
+    let a: u8 = 250;
+    let b = a.wrapping_add(10);
+    let c = a.saturating_add(10);
+    let d = (a as i8) as i32;
+    let e = a.checked_mul(2).unwrap_or(7);
+    println!("{}", b as i32 + c as i32 + d + e as i32);
+}'''
+answer = "260"
+
+[[task]]
+id = "rust-sort"
+prompt = '''
+What does this Rust program print?
+
+fn main() {
+    let words = ["delta", "alpha", "echo", "bravo", "charlie"];
+    let mut sorted = words.to_vec();
+    sorted.sort_by_key(|w| (w.len(), *w));
+    let s: String = sorted
+        .iter()
+        .zip(1..)
+        .filter(|(_, i)| i % 2 == 1)
+        .map(|(w, i)| w.chars().nth(i % 4).unwrap())
+        .collect();
+    println!("{s}");
+}'''
+answer = "cvh"
+
+[[task]]
+id = "rust-dedup"
+prompt = '''
+What does this Rust code print?
+
+let mut v = vec![3, 1, 2, 1];
+v.dedup();
+v.sort();
+println!("{:?}", v);
+
+Write exactly what it prints, with the brackets, commas and spaces.'''
+answer = "[1, 1, 2, 3]"
+
+[[task]]
+id = "js-coerce"
+prompt = '''
+What does this JavaScript program print?
+
+const parts = [1 + "2", "3" * "4", [] + [], [10, 9, 1].sort()[0], typeof null, 0.1 + 0.2 === 0.3];
+console.log(parts.join("|"));
+
+Write exactly what it prints.'''
+answer = "12|12||1|object|false"
+
+[[task]]
+id = "js-closure"
+prompt = '''
+What does this JavaScript program print?
+
+var fns = [];
+for (var i = 0; i < 3; i++) {
+  fns.push(() => i * 2);
+}
+for (let j = 0; j < 3; j++) {
+  fns.push(() => j * 2);
+}
+console.log(fns.map((f) => f()).join(","));
+
+Write exactly what it prints.'''
+answer = "6,6,6,0,2,4"
+
+[[task]]
+id = "c-int"
+prompt = '''
+What does this C program print?
+
+#include <stdio.h>
+
+int main(void) {
+    int a = 7, b = 2;
+    unsigned char c = 250;
+    c += 10;
+    int d = a / b * b + a % b + (a > b) + (-a / b) + c;
+    printf("%d\n", d);
+    return 0;
+}'''
+answer = "9"
+
+[[task]]
+id = "c-pointer"
+prompt = '''
+What does this C program print?
+
+#include <stdio.h>
+
+int main(void) {
+    int v[] = {4, 8, 15, 16, 23, 42};
+    int *p = v + 1;
+    int x = *p++;
+    int y = *++p;
+    int z = p[-2] + *(v + 5) - (int)(p - v);
+    printf("%d %d %d\n", x, y, z);
+    return 0;
+}
+
+Write exactly what it prints.'''
+answer = "8 16 47"
+
+[[task]]
+id = "go-slices"
+prompt = '''
+What does this Go program print?
+
+package main
+
+import "fmt"
+
+func main() {
+	a := []int{1, 2, 3, 4, 5}
+	b := a[1:3]
+	b = append(b, 99)
+	b[0] = 7
+	_ = append(a[:1], 50)
+	fmt.Println(a, len(b), cap(b))
+}
+
+Write exactly what it prints, with the brackets and spaces.'''
+answer = "[1 50 3 99 5] 3 4"
+
+[[task]]
+id = "filter-words"
+prompt = '''
+Take the words in the list below that contain the letter a exactly twice. Write them sorted from shortest to longest, with words of the same length in alphabetical order, joined by single hyphens with no spaces.
+
+banana, salad, alpha, drama, canal, apple, avocado, lava, mango, karate, pizza, cabbage, gazelle, parade, papaya, saga, llama, vanilla, sardine, caravan, pajama, lasagna, nectar, tomato, sandal, paprika, garlic, almond, bagel, kayak'''
+answer = "lava-saga-alpha-canal-drama-kayak-llama-salad-karate-parade-sandal-avocado-cabbage-paprika-vanilla"
+
+[[task]]
+id = "second-letters"
+prompt = '''
+Here is a sentence:
+
+The quiet harbour master counted forty silver boats while seagulls circled above the old stone lighthouse at dawn.
+
+Ignore every word with fewer than five letters. From each remaining word take its second letter, and write those letters in order as one lowercase string with no spaces.'''
+answer = "uaaooioheibti"
+
+[[task]]
+id = "letter-count"
+prompt = '''
+How many times does the letter e appear in the text below? Count both capital and small letters.
+
+Eleven energetic referees exchanged excited greetings before the seventeenth event, then everyone settled between the benches.'''
+answer = "37"
+
+[[task]]
+id = "cipher"
+prompt = '''
+A word was written backwards, and then every letter was replaced by the letter four places later in the alphabet, wrapping around from z to a (so w became a, x became b, y became c and z became d). The result is:
+
+qvsxwvihrylx
+
+What was the original word?'''
+answer = "thunderstorm"
+
+[[task]]
+id = "ledger"
+prompt = '''
+Five friends, Ana, Bo, Cleo, Dev and Finn, wrote down every payment between them during a trip:
+
+Ana paid Bo 72 euros.
+Finn paid Bo 31 euros.
+Bo paid Dev 56 euros.
+Bo paid Finn 21 euros.
+Dev paid Bo 19 euros.
+Finn paid Bo 28 euros.
+Ana paid Dev 33 euros.
+Ana paid Finn 56 euros.
+Cleo paid Bo 25 euros.
+Finn paid Cleo 81 euros.
+Bo paid Dev 19 euros.
+Bo paid Ana 39 euros.
+Cleo paid Ana 69 euros.
+Finn paid Cleo 95 euros.
+Ana paid Dev 24 euros.
+Bo paid Cleo 11 euros.
+Ana paid Dev 65 euros.
+Cleo paid Bo 51 euros.
+Cleo paid Dev 67 euros.
+Bo paid Finn 25 euros.
+Cleo paid Bo 91 euros.
+Finn paid Dev 6 euros.
+Bo paid Finn 10 euros.
+Cleo paid Finn 89 euros.
+Dev paid Ana 66 euros.
+Bo paid Dev 69 euros.
+Bo paid Dev 75 euros.
+Dev paid Bo 88 euros.
+Dev paid Bo 62 euros.
+Cleo paid Dev 32 euros.
+Bo paid Ana 4 euros.
+Dev paid Finn 90 euros.
+Finn paid Cleo 59 euros.
+Bo paid Ana 85 euros.
+Dev paid Cleo 89 euros.
+Cleo paid Ana 31 euros.
+Dev paid Bo 74 euros.
+Ana paid Bo 18 euros.
+Cleo paid Dev 12 euros.
+Bo paid Finn 24 euros.
+Finn paid Ana 60 euros.
+Finn paid Cleo 67 euros.
+Dev paid Finn 54 euros.
+Dev paid Ana 45 euros.
+Bo paid Cleo 76 euros.
+Finn paid Cleo 70 euros.
+Ana paid Cleo 15 euros.
+Dev paid Cleo 53 euros.
+Dev paid Bo 14 euros.
+Dev paid Bo 10 euros.
+Bo paid Cleo 64 euros.
+Bo paid Ana 89 euros.
+Bo paid Dev 6 euros.
+Dev paid Ana 33 euros.
+Ana paid Finn 55 euros.
+Ana paid Finn 95 euros.
+Cleo paid Dev 46 euros.
+Cleo paid Dev 48 euros.
+Bo paid Ana 47 euros.
+Finn paid Bo 6 euros.
+Cleo paid Ana 18 euros.
+Cleo paid Ana 11 euros.
+Finn paid Bo 75 euros.
+Bo paid Cleo 90 euros.
+Dev paid Finn 84 euros.
+Dev paid Bo 31 euros.
+Cleo paid Dev 77 euros.
+Cleo paid Bo 52 euros.
+Ana paid Cleo 66 euros.
+Finn paid Bo 50 euros.
+Cleo paid Finn 38 euros.
+Finn paid Cleo 68 euros.
+Bo paid Dev 43 euros.
+Ana paid Cleo 92 euros.
+Bo paid Cleo 77 euros.
+Dev paid Bo 45 euros.
+Finn paid Bo 50 euros.
+Finn paid Dev 3 euros.
+Dev paid Ana 7 euros.
+Finn paid Cleo 70 euros.
+Ana paid Dev 42 euros.
+Cleo paid Finn 55 euros.
+Cleo paid Ana 52 euros.
+Ana paid Dev 23 euros.
+Ana paid Dev 40 euros.
+Cleo paid Bo 61 euros.
+Bo paid Dev 36 euros.
+Finn paid Dev 12 euros.
+Finn paid Dev 63 euros.
+Dev paid Cleo 30 euros.
+
+Dev's balance is the total Dev received minus the total Dev paid. What is Dev's balance in euros? Answer with a whole number, with a minus sign if it is negative.'''
+answer = "3"
+
+[[task]]
+id = "staff"
+prompt = '''
+A company directory lists every employee as name, office, role and the year they joined:
+
+Diogo Dias, Lisbon, analyst, joined 2024
+Greta Gomes, Braga, manager, joined 2016
+Ines Esteves, Porto, engineer, joined 2022
+Joao Henriques, Braga, manager, joined 2015
+Zeno Vieira, Lisbon, analyst, joined 2017
+Xana Henriques, Porto, designer, joined 2017
+Nuno Abreu, Lisbon, analyst, joined 2013
+Marta Lopes, Braga, manager, joined 2012
+Joao Vieira, Braga, manager, joined 2025
+Bruno Henriques, Porto, manager, joined 2014
+Greta Nunes, Lisbon, designer, joined 2013
+Diogo Henriques, Porto, manager, joined 2021
+Xana Barros, Lisbon, analyst, joined 2012
+Bruno Matos, Lisbon, designer, joined 2025
+Wim Vieira, Braga, analyst, joined 2016
+Wim Pires, Braga, analyst, joined 2014
+Ines Costa, Lisbon, designer, joined 2012
+Bruno Dias, Porto, manager, joined 2025
+Nuno Faria, Porto, analyst, joined 2016
+Greta Abreu, Lisbon, designer, joined 2015
+Karin Ramos, Braga, designer, joined 2023
+Luis Gomes, Porto, designer, joined 2021
+Karin Barros, Braga, engineer, joined 2025
+Aino Barros, Braga, manager, joined 2018
+Quinn Costa, Porto, designer, joined 2022
+Zeno Teixeira, Lisbon, analyst, joined 2020
+Yara Henriques, Porto, engineer, joined 2018
+Zeno Dias, Lisbon, manager, joined 2018
+Carla Dias, Porto, engineer, joined 2022
+Elsa Matos, Porto, manager, joined 2022
+Marta Vieira, Braga, analyst, joined 2023
+Sofia Dias, Braga, designer, joined 2014
+Wim Gomes, Lisbon, analyst, joined 2014
+Aino Gomes, Lisbon, engineer, joined 2017
+Rita Lopes, Porto, designer, joined 2016
+Diogo Costa, Porto, manager, joined 2020
+Vera Esteves, Braga, engineer, joined 2019
+Aino Pires, Lisbon, engineer, joined 2021
+Quinn Gomes, Porto, analyst, joined 2014
+Diogo Vieira, Braga, designer, joined 2021
+Yara Nunes, Porto, engineer, joined 2019
+Zeno Costa, Porto, engineer, joined 2013
+Luis Abreu, Braga, engineer, joined 2017
+Zeno Matos, Porto, engineer, joined 2023
+Aino Dias, Lisbon, manager, joined 2018
+Quinn Faria, Braga, analyst, joined 2014
+Joao Abreu, Porto, engineer, joined 2024
+Carla Pires, Porto, manager, joined 2013
+Yara Barros, Braga, analyst, joined 2021
+Nuno Lopes, Braga, designer, joined 2015
+Karin Sousa, Lisbon, designer, joined 2016
+Elsa Faria, Porto, designer, joined 2013
+Zeno Pires, Porto, manager, joined 2025
+Hugo Faria, Lisbon, engineer, joined 2025
+Hugo Pires, Porto, manager, joined 2016
+Joao Matos, Braga, manager, joined 2017
+Aino Matos, Lisbon, analyst, joined 2020
+Sofia Abreu, Lisbon, designer, joined 2015
+Tiago Pires, Porto, manager, joined 2013
+Luis Nunes, Porto, designer, joined 2021
+
+How many employees work in the Porto office, joined in 2018 or earlier, and are not managers? Answer with the number only.'''
+answer = "7"
+
+[[task]]
+id = "inventory"
+prompt = '''
+A warehouse starts the day with 120 bolts, 80 nuts, 200 washers and 260 hinges. These entries were then logged, in order. An entry "void #NN" cancels entry NN completely, as if it had never been logged:
+
+#01 shipped 13 washers
+#02 shipped 25 bolts
+#03 shipped 12 washers
+#04 shipped 14 bolts
+#05 received 35 washers
+#06 received 14 bolts
+#07 shipped 21 bolts
+#08 shipped 20 nuts
+#09 shipped 34 hinges
+#10 shipped 7 hinges
+#11 shipped 26 hinges
+#12 shipped 24 nuts
+#13 received 25 nuts
+#14 shipped 32 bolts
+#15 received 20 hinges
+#16 shipped 13 hinges
+#17 received 8 nuts
+#18 received 39 hinges
+#19 shipped 26 washers
+#20 shipped 11 washers
+#21 received 35 washers
+#22 shipped 9 hinges
+#23 shipped 5 hinges
+#24 void #08
+#25 shipped 2 bolts
+#26 received 29 hinges
+#27 shipped 30 bolts
+#28 void #25
+#29 shipped 23 nuts
+#30 shipped 18 washers
+#31 shipped 17 nuts
+#32 void #26
+#33 received 4 nuts
+#34 shipped 35 washers
+#35 received 32 nuts
+#36 void #06
+#37 received 28 washers
+#38 shipped 25 nuts
+#39 shipped 3 bolts
+#40 received 37 nuts
+#41 shipped 20 bolts
+#42 void #21
+#43 void #29
+#44 shipped 37 hinges
+#45 received 27 bolts
+#46 received 36 washers
+#47 shipped 14 washers
+#48 received 28 bolts
+#49 void #37
+#50 shipped 31 hinges
+#51 shipped 28 hinges
+#52 void #10
+#53 received 8 bolts
+#54 received 30 washers
+#55 received 7 nuts
+#56 shipped 13 washers
+#57 shipped 31 hinges
+#58 void #48
+#59 shipped 18 hinges
+#60 shipped 37 hinges
+
+How many nuts does the warehouse hold after the last entry? Answer with the number only.'''
+answer = "127"

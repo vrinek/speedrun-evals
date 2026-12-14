@@ -6,7 +6,10 @@ use speedrun_core::Suite;
 
 const MODELS: &str = include_str!("../../../models.toml");
 /// To add a benchmark: add a file under `benchmarks/` and one line here.
-const SUITES: &[&str] = &[include_str!("../../../benchmarks/quick.toml")];
+const SUITES: &[&str] = &[
+    include_str!("../../../benchmarks/quick.toml"),
+    include_str!("../../../benchmarks/hard.toml"),
+];
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -96,5 +99,36 @@ mod tests {
         let names: HashSet<_> = suites.iter().map(|s| &s.name).collect();
         assert_eq!(names.len(), suites.len());
         assert!(suites.iter().all(|s| s.instructions.contains("ANSWER:")));
+    }
+
+    #[test]
+    fn offers_quick_and_hard() {
+        let names: Vec<_> = suites().into_iter().map(|s| s.name).collect();
+        assert_eq!(names, ["quick", "hard"]);
+    }
+
+    #[test]
+    fn quick_keeps_the_context_its_published_results_were_measured_with() {
+        let quick = suites().into_iter().find(|s| s.name == "quick").unwrap();
+        assert_eq!(quick.context_tokens, 8192);
+    }
+
+    #[test]
+    fn every_prompt_leaves_room_for_the_whole_answer() {
+        // A prompt that does not fit fails the request and aborts the run; one that
+        // leaves less than max_tokens cuts answers short. Two bytes per token is a
+        // pessimistic guess for English with many digits, and 100 tokens covers the
+        // chat template.
+        for suite in suites() {
+            for task in &suite.tasks {
+                let prompt_tokens = (task.prompt.len() + suite.instructions.len()) / 2 + 100;
+                assert!(
+                    prompt_tokens + suite.max_tokens as usize <= suite.context_tokens as usize,
+                    "{} {}: about {prompt_tokens} prompt tokens",
+                    suite.name,
+                    task.id
+                );
+            }
+        }
     }
 }
