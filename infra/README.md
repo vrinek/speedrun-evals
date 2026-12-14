@@ -53,7 +53,7 @@ Watch it with `journalctl --user -u speedrun-manager -f`. Stop it with
 `systemctl --user disable --now speedrun-manager.timer`.
 
 The model is expected as a unix socket at `$XDG_RUNTIME_DIR/flashnext.sock`
-speaking the OpenAI API, with model id `qwen38-flash-next`. To use another
+speaking the OpenAI API, with model id `qwen4-35b`. To use another
 model, change `manager/pi/models.json` and the socket path in the service.
 
 `manager/pi/models.json` sends `Connection: close` with every request. Without

@@ -7,7 +7,7 @@
       "headers": { "Connection": "close" },
       "compat": { "supportsDeveloperRole": false, "supportsReasoningEffort": false },
       "models": [
-        { "id": "qwen38-flash-next", "reasoning": true, "thinkingLevelMap": { "off": null },
+        { "id": "qwen4-35b", "reasoning": true, "thinkingLevelMap": { "off": null },
           "contextWindow": 131072, "maxTokens": 8192, "input": ["text"] }
       ]
     }
