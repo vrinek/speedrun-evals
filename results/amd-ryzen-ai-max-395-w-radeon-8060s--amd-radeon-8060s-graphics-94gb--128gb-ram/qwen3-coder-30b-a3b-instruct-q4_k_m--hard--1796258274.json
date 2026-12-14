@@ -1,0 +1,238 @@
+{
+  "schema_version": 2,
+  "cli_version": "0.1.0",
+  "started_at_unix": 1796258274,
+  "hardware": {
+    "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+    "ram_gb": 128,
+    "gpus": [
+      {
+        "name": "AMD Radeon 8060S Graphics",
+        "vram_gb": 94
+      }
+    ],
+    "os": "Linux 7.2.11-arch1-1"
+  },
+  "model": {
+    "id": "qwen3-coder-30b-a3b-instruct-q4_k_m",
+    "sha256": "fadc3e5f8d42bf7e894a785b05082e47daee4df26680389817e2093056f088ad"
+  },
+  "runtime": {
+    "name": "llama.cpp",
+    "version": "1.0.0 (build 12633, commit 9c10c94)"
+  },
+  "benchmark": "hard",
+  "benchmark_version": 1,
+  "tasks": [
+    {
+      "id": "long-multiply",
+      "passed": false,
+      "wall_ms": 5464,
+      "output_tokens": 503,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "power-mod",
+      "passed": true,
+      "wall_ms": 12156,
+      "output_tokens": 1129,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "digit-sum",
+      "passed": false,
+      "wall_ms": 20652,
+      "output_tokens": 1885,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "coin-ways",
+      "passed": true,
+      "wall_ms": 11537,
+      "output_tokens": 1062,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "days-between",
+      "passed": false,
+      "wall_ms": 3829,
+      "output_tokens": 352,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "knights",
+      "passed": false,
+      "wall_ms": 11801,
+      "output_tokens": 1074,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "houses",
+      "passed": false,
+      "wall_ms": 105957,
+      "output_tokens": 8192,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "jugs",
+      "passed": false,
+      "wall_ms": 26182,
+      "output_tokens": 2319,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "roads",
+      "passed": false,
+      "wall_ms": 16796,
+      "output_tokens": 1483,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "python-default",
+      "passed": true,
+      "wall_ms": 4395,
+      "output_tokens": 400,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "python-loop",
+      "passed": true,
+      "wall_ms": 10433,
+      "output_tokens": 960,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "python-slices",
+      "passed": false,
+      "wall_ms": 3241,
+      "output_tokens": 296,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "python-calls",
+      "passed": false,
+      "wall_ms": 16296,
+      "output_tokens": 1476,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "python-floor",
+      "passed": true,
+      "wall_ms": 3609,
+      "output_tokens": 331,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "rust-shadow",
+      "passed": true,
+      "wall_ms": 5236,
+      "output_tokens": 480,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "rust-wrap",
+      "passed": false,
+      "wall_ms": 4934,
+      "output_tokens": 454,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "rust-sort",
+      "passed": false,
+      "wall_ms": 4789,
+      "output_tokens": 439,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "rust-dedup",
+      "passed": false,
+      "wall_ms": 2031,
+      "output_tokens": 181,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "js-coerce",
+      "passed": true,
+      "wall_ms": 4707,
+      "output_tokens": 430,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "js-closure",
+      "passed": true,
+      "wall_ms": 4071,
+      "output_tokens": 374,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "c-int",
+      "passed": true,
+      "wall_ms": 3701,
+      "output_tokens": 339,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "c-pointer",
+      "passed": true,
+      "wall_ms": 4480,
+      "output_tokens": 413,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "go-slices",
+      "passed": false,
+      "wall_ms": 5167,
+      "output_tokens": 471,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "filter-words",
+      "passed": false,
+      "wall_ms": 4963,
+      "output_tokens": 458,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "second-letters",
+      "passed": false,
+      "wall_ms": 4102,
+      "output_tokens": 382,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "letter-count",
+      "passed": false,
+      "wall_ms": 5499,
+      "output_tokens": 508,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "cipher",
+      "passed": false,
+      "wall_ms": 16894,
+      "output_tokens": 1541,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "ledger",
+      "passed": false,
+      "wall_ms": 108960,
+      "output_tokens": 8192,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "staff",
+      "passed": false,
+      "wall_ms": 7681,
+      "output_tokens": 613,
+      "reasoning_tokens": 0
+    },
+    {
+      "id": "inventory",
+      "passed": true,
+      "wall_ms": 12122,
+      "output_tokens": 1055,
+      "reasoning_tokens": 0
+    }
+  ]
+}
